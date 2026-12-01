@@ -29,6 +29,26 @@ npm run typecheck && npm run lint && npm test
 npm run build && npm run test:e2e   # e2e uses an installed Edge by default; PW_CHANNEL=chromium in CI
 ```
 
+## API for scripts and test harnesses
+
+Everything the UI does is available over HTTP, so a plain script can run a full simulation. Keep the session cookie between calls (runs are isolated per visitor).
+
+```bash
+BASE=https://glowleaf-bay.vercel.app
+# 1. Upload the workbook (Creators + Invitations sheets). Simulation defaults the product name to the campaign name.
+curl -c jar -F file=@input.xlsx -F fallbackEmail=you@brand.com -F mode=simulation $BASE/api/runs       # -> { runId, detail, ... }
+# 2. Start the simulation, optionally script creator replies, then advance the simulated clock.
+curl -b jar -X POST $BASE/api/runs/$RUN/start
+curl -b jar -X POST $BASE/api/runs/$RUN/sim -H 'Content-Type: application/json' -d '{"action":"reply","inviteId":"INV-001","text":"Yes, I accept the offer."}'
+curl -b jar -X POST $BASE/api/runs/$RUN/sim -H 'Content-Type: application/json' -d '{"action":"advance","minutes":125}'
+# 3. Read the result. `reportLines` is the brief's format: INV-001 | CONFIRMED | 12000
+curl -b jar $BASE/api/runs/$RUN
+```
+
+- Invalid input returns a JSON `{ error, message }` with a 4xx status (unreadable file `422`, wrong type `415`, too large `413`, validation problems `422` with an `errors` list by sheet, row and field). Nothing is sent and the app keeps running.
+- Simulation never sends email. Live mode additionally needs a real product name, a Turnstile check and a connected mailbox.
+- `node scripts/smoke-script-client.mjs <base-url>` exercises this path as a non-browser client.
+
 ## Operations
 
 - Setup and variable reference: [docs/SETUP.md](docs/SETUP.md)

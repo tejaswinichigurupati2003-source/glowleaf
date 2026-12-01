@@ -53,12 +53,17 @@ export async function POST(req: NextRequest) {
     const campaigns = [...new Set(v.invitations.map((i) => i.campaign))];
     let products: Record<string, string> = {};
     try { products = JSON.parse(String(form?.get("products") ?? "{}")); } catch { /* treated as missing */ }
-    const missing = campaigns.filter((c) => !String(products[c] ?? "").trim());
+    let missing = campaigns.filter((c) => !String(products[c] ?? "").trim());
+    // The workbook has no product column. A script that sends no `products` field at all gets the campaign name as the
+    // product in simulation, so scripted inputs complete. The UI always sends the field, so people are still asked, and
+    // live outreach always requires an explicit product because real emails mention it.
+    const defaulted = mode === "simulation" && missing.length > 0 && !form?.has("products");
+    if (defaulted) { products = { ...products, ...Object.fromEntries(missing.map((c) => [c, c])) }; missing = []; }
     if (missing.length) return json({ status: "needs_products", campaigns, missing, warnings: v.warnings });
 
     const clean = Object.fromEntries(campaigns.map((c) => [c, String(products[c]).trim().slice(0, 120)]));
     const { visitor, cookie } = await ensureVisitor(db, req);
     const run = await createRun(db, { visitorId: visitor.id, mode, fallbackEmail, products: clean, v });
-    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, detail: await runDetail(db, run.id) }, 201), cookie);
+    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, detail: await runDetail(db, run.id) }, 201), cookie);
   });
 }

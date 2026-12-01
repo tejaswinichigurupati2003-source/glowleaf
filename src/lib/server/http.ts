@@ -8,10 +8,16 @@ const COOKIE = "gl_session";
 
 export const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
-/** Mutations must come from this app's own origin. */
+/**
+ * Mutations must come from this app, or from a non-browser client. Browsers always send Origin and
+ * Sec-Fetch-Site on cross-site requests, so a request carrying neither cannot be a cross-site browser request
+ * (CSRF). That lets scripts and test harnesses call the API while browser-based cross-site posts stay blocked.
+ */
 export function sameOrigin(req: NextRequest): boolean {
   const origin = req.headers.get("origin");
-  if (!origin) return false;
+  const site = req.headers.get("sec-fetch-site");
+  if (site === "cross-site") return false;
+  if (!origin) return !site || site === "same-origin" || site === "none";
   try {
     const o = new URL(origin).host;
     const allowed = new Set([req.headers.get("host"), process.env.APP_URL ? new URL(process.env.APP_URL).host : null]);

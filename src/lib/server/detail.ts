@@ -48,6 +48,8 @@ export async function runDetail(db: DB, runId: string) {
     },
     counts, invitations: rows,
     maxExposurePaise: rows.reduce((a, r) => a + r.maxPaise, 0), // ceiling of approved fees, not a budget
+    /** The brief's report format, one line per decided invitation: INV-001 | CONFIRMED | 12000 */
+    reportLines: rows.filter((r) => r.outcome).map((r) => `${r.inviteId} | ${r.outcome} | ${r.outcome === "CONFIRMED" && r.confirmedPaise ? r.confirmedPaise / 100 : "-"}`),
     sampleOutreach: sample && { to: sample.to, subject: sample.subject, body: sample.body },
     failures: fails.map((f) => ({ id: f.id, invitationId: f.invitationId, operation: f.operation, explanation: f.explanation, attempts: f.attempts,
       blocking: f.blocking, nextAction: f.nextAction, correlationId: f.correlationId, at: f.createdAt })),
