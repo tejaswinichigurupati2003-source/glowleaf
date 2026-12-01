@@ -143,3 +143,16 @@ describe("run processor (PGlite, simulation adapters)", () => {
     expect((await invs(run2.id))[0].outcome).toBe("DECLINED");
   });
 });
+
+describe("delivery failures", () => {
+  it("records a bounce against the affected invitation without declaring an outcome", async () => {
+    const runId = await setup(2);
+    await tickRun(db, runId, deps, at(0));
+    mb.bounced = ["c1@creators.in"];
+    await tickRun(db, runId, deps, at(2));
+    const f = await db.select().from(schema.failures);
+    expect(f.filter((x) => x.operation === "delivery")).toHaveLength(1);
+    expect(f[0].explanation).toContain("c1@creators.in");
+    expect((await invs(runId)).every((i) => i.outcome === null)).toBe(true);
+  });
+});

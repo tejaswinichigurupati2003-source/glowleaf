@@ -6,7 +6,11 @@ export class AdapterError extends Error {
   constructor(public kind: FailureKind, message: string) { super(message); }
 }
 
-export interface SendRequest { to: string; subject: string; body: string; threadId?: string | null; key: string }
+export interface SendRequest {
+  to: string; subject: string; body: string; threadId?: string | null; key: string;
+  /** "creator" mail carries an unsubscribe header; internal mail (escalations, reports) does not. */
+  kind?: "creator" | "internal";
+}
 export interface SendResult { messageId: string; threadId: string }
 export interface MailMessage {
   id: string; threadId: string; from: string; subject: string; body: string; receivedAt: Date;
@@ -18,6 +22,8 @@ export interface Mailbox {
   /** Look up a prior send (recipient + subject), to reconcile uncertain delivery before resending. */
   findSent(req: SendRequest): Promise<SendResult | null>;
   listThread(threadId: string): Promise<MailMessage[]>;
+  /** Recipient addresses that recently bounced. Delivery-failure notices arrive as separate threads, not in the original one. */
+  bounces?(since: Date): Promise<string[]>;
 }
 
 export interface InterpretContext {

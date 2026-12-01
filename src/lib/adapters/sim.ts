@@ -8,6 +8,9 @@ export class SimMailbox implements Mailbox {
   private n = 0;
   /** Hold a send as "uncertain" to exercise reconciliation: the message is stored but the call throws. */
   failNextAfterSend = false;
+  /** Addresses that "bounced", for testing delivery-failure detection. */
+  bounced: string[] = [];
+  async bounces() { return this.bounced; }
 
   async send(req: SendRequest): Promise<SendResult> {
     const threadId = req.threadId ?? `sim-thread-${++this.n}`;

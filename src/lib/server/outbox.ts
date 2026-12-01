@@ -66,7 +66,8 @@ export async function flushOutbox(db: DB, runId: string, d: FlushDeps) {
         continue;
       }
     }
-    const req = { to: row.toEmail, subject: row.subject, body: row.body, key: row.idempotencyKey, threadId: row.purpose === "creator" ? inv?.gmailThreadId : null };
+    const req = { to: row.toEmail, subject: row.subject, body: row.body, key: row.idempotencyKey, threadId: row.purpose === "creator" ? inv?.gmailThreadId : null,
+      kind: (row.purpose === "creator" ? "creator" : "internal") as "creator" | "internal" };
     try {
       let result = row.status === "uncertain" || row.attempts > 0 ? await d.mailbox.findSent(req) : null; // reconcile first
       if (!result) {

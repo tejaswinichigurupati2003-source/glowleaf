@@ -25,7 +25,7 @@ describe("run logic", () => {
     const r = applyReply(inv(), f({ intent: "accept", feeInr: 12000, evidence: "includes exclusivity", conditions: [{ type: "exclusivity", excerpt: "exclusivity" }] }), 1);
     expect(r.intents[0].subject).toBe("ESCALATION [INV-001]");
     expect(r.intents[0].to).toBe("m@brand.in");
-    expect(r.intents[0].body).toContain("Question:");
+    expect(r.intents[0].body).toContain("The decision for you:");
   });
   it("sends no acknowledgement on opt-out", () => {
     expect(applyReply(inv(), f({ intent: "decline", optOut: true }), 1).intents).toHaveLength(0);

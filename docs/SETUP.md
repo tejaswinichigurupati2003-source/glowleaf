@@ -17,6 +17,7 @@ Credential-independent work (engine, workbook validation, simulation, UI) runs w
 | `OWNER_SETUP_SECRET` | Any long random string | Production | Live only |
 | `WATCHDOG_SECRET` | Any long random string; also a GitHub Actions secret | Production | Yes for health checks |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget | Production | Live only |
+| `SENDER_NAME` | Display name on outgoing mail, default "Glowleaf Creator Partnerships" | Optional | No |
 | `MAX_*` limits | Defaults in `.env.example` | Optional | No |
 
 Only the Turnstile site key is public. Never prefix server credentials with `NEXT_PUBLIC_`.

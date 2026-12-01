@@ -77,6 +77,20 @@ export async function tickRun(db: DB, runId: string, d: Deps, now: Date): Promis
     if (row.gmailThreadId) await pollInvitation(db, run.id, row, d, deadline, completed);
   }
 
+  // Bounce notices arrive as separate threads. Surface them against the affected invitation, never as a refusal.
+  if (!completed && d.mailbox.bounces) {
+    try {
+      const bounced = new Set(await d.mailbox.bounces(run.startedAt));
+      for (const row of invs) {
+        if (bounced.has(row.creatorEmail.toLowerCase())) {
+          await recordFailure(db, { runId, invitationId: row.id, operation: "delivery",
+            explanation: `Delivery to ${row.creatorEmail} failed (the address bounced).`,
+            nextAction: "Correct the creator address in the source workbook and upload again." });
+        }
+      }
+    } catch { /* a failed scan is retried next cycle and must never block negotiation */ }
+  }
+
   if (!completed) {
     const elapsed = (now.getTime() - run.startedAt.getTime()) / 60_000;
     const fresh = await db.select().from(invitations).where(eq(invitations.runId, runId));

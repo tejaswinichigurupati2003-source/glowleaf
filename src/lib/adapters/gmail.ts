@@ -1,4 +1,6 @@
+import { randomBytes } from "node:crypto";
 import { google } from "googleapis";
+import { renderEmailHtml } from "../domain/emailHtml";
 import { AdapterError, type Mailbox, type MailMessage, type SendRequest, type SendResult } from "../ports";
 
 export const GMAIL_SCOPES = [
@@ -12,16 +14,31 @@ export const oauthClient = () =>
 /** Strip CR/LF so header values cannot inject additional headers. */
 const header = (v: string) => v.replace(/[\r\n]+/g, " ").trim();
 
-export function buildRaw(req: SendRequest, from: string): string {
+const wrap76 = (b64: string) => b64.replace(/.{1,76}/g, "$&\r\n").trimEnd();
+const b64 = (s: string) => wrap76(Buffer.from(s, "utf8").toString("base64"));
+
+/**
+ * Builds a multipart/alternative message (plain text + branded HTML) with a display name and, for creator
+ * mail, a List-Unsubscribe header. These are what receiving mail servers expect from legitimate senders.
+ */
+export function buildRaw(req: SendRequest, from: string, fromName = process.env.SENDER_NAME ?? "Glowleaf Creator Partnerships"): string {
   const subject = `=?UTF-8?B?${Buffer.from(header(req.subject)).toString("base64")}?=`;
-  const mime = [
-    `From: ${header(from)}`, `To: ${header(req.to)}`, `Subject: ${subject}`,
-    `X-Glowleaf-Key: ${header(req.key)}`,
-    "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "",
-    Buffer.from(req.body).toString("base64"),
-  ].join("\r\n");
+  const name = header(fromName).replace(/["\\<>]/g, "");
+  const boundary = `glowleaf-${randomBytes(12).toString("hex")}`;
+  const headers = [
+    `From: "${name}" <${header(from)}>`, `To: ${header(req.to)}`, `Reply-To: ${header(from)}`, `Subject: ${subject}`,
+    ...(req.kind === "creator" ? [`List-Unsubscribe: <mailto:${header(from)}?subject=Unsubscribe>`] : []),
+    "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${boundary}"`,
+  ];
+  const part = (type: string, body: string) =>
+    [`--${boundary}`, `Content-Type: ${type}; charset=UTF-8`, "Content-Transfer-Encoding: base64", "", b64(body)].join("\r\n");
+  const mime = [...headers, "", part("text/plain", req.body), part("text/html", renderEmailHtml(req.body)), `--${boundary}--`, ""].join("\r\n");
   return Buffer.from(mime).toString("base64url");
 }
+
+type Part = { mimeType?: string | null; body?: { data?: string | null } | null; parts?: Part[] | null };
+const textOf = (p: Part | undefined): string =>
+  !p ? "" : p.mimeType === "text/plain" && p.body?.data ? Buffer.from(p.body.data, "base64url").toString("utf8") : (p.parts ?? []).map(textOf).join("\n");
 
 export function classify(e: unknown): AdapterError {
   const err = e as { code?: number | string; status?: number; message?: string; response?: { data?: { error?: string } } };
@@ -61,16 +78,29 @@ export function gmailMailbox(refreshToken: string, senderEmail: string): Mailbox
         return (t.data.messages ?? []).map((m) => {
           const h = (n: string) => m.payload?.headers?.find((x) => x.name?.toLowerCase() === n)?.value ?? "";
           const from = /<([^>]+)>/.exec(h("from"))?.[1] ?? h("from");
-          const part = m.payload?.parts?.find((p) => p.mimeType === "text/plain") ?? m.payload;
-          const data = part?.body?.data ?? "";
+          const single = m.payload?.body?.data ? Buffer.from(m.payload.body.data, "base64url").toString("utf8") : "";
           return {
             id: m.id!, threadId, from: from.toLowerCase(), subject: h("subject"),
-            body: Buffer.from(data, "base64url").toString("utf8"),
+            body: textOf(m.payload as Part) || single, // handles nested multipart replies (attachments, signatures)
             receivedAt: new Date(Number(m.internalDate)),
             autoSubmitted: !!h("auto-submitted") && h("auto-submitted") !== "no",
             deliveryFailure: /mailer-daemon|postmaster/i.test(from),
           };
         });
+      } catch (e) { throw classify(e); }
+    },
+    async bounces(since: Date) {
+      try {
+        const q = await gmail.users.messages.list({ userId: "me", q: `from:(mailer-daemon OR postmaster) after:${Math.floor(since.getTime() / 1000)}`, maxResults: 20 });
+        const out = new Set<string>();
+        for (const m of q.data.messages ?? []) {
+          const g = await gmail.users.messages.get({ userId: "me", id: m.id!, format: "full" });
+          const failed = g.data.payload?.headers?.find((x) => x.name?.toLowerCase() === "x-failed-recipients")?.value;
+          const found = failed ? failed.split(",") : (textOf(g.data.payload as Part).match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) ?? []);
+          for (const a of found) out.add(a.trim().toLowerCase());
+        }
+        out.delete(senderEmail.toLowerCase());
+        return [...out];
       } catch (e) { throw classify(e); }
     },
   };

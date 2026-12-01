@@ -17,11 +17,17 @@ export interface Inbound {
 }
 export interface Step { state: NegotiationState; intents: Intent[]; hasReplied?: boolean; reminderSent?: boolean }
 
-const inr = (paise: number) => `INR ${(paise / 100).toLocaleString("en-IN")}`;
+const inr = (paise: number) => `₹${(paise / 100).toLocaleString("en-IN")}`;
+const longDate = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+};
 const hello = (i: InvView) => `Hi ${i.creatorName.split(" ")[0]},\n\n`;
-const sign = "\n\nThanks,\nGlowleaf Creator Partnerships";
-const terms = (i: InvView) =>
-  `Campaign: ${i.campaign} (${i.product})\nDeliverables: ${i.deliverables}\nPost by: ${i.postDeadline}`;
+const sign = "\n\nWarm regards,\nThe Glowleaf Creator Partnerships team";
+/** Two-space-indented "Key: value" lines render as a details card in the HTML version. */
+const terms = (i: InvView, fee?: number) =>
+  [`  Campaign: ${i.campaign}`, `  Product: ${i.product}`, `  Deliverables: ${i.deliverables}`, `  Post by: ${longDate(i.postDeadline)}`,
+    ...(fee != null ? [`  Fee: ${inr(fee)}`] : [])].join("\n");
 
 export const subjects = {
   creator: (i: InvView, s: string) => `[${i.inviteId}] ${s}`,
@@ -33,7 +39,7 @@ export function initialOutreach(i: InvView): Intent {
   return {
     purpose: "creator", kind: "initial", to: i.creatorEmail, key: `${i.inviteId}:initial`,
     subject: subjects.creator(i, `Collaboration invitation: ${i.campaign}`),
-    body: `${hello(i)}We would love to work with you on ${i.product}.\n\n${terms(i)}\nFee offered: ${inr(i.state.standardPaise)}\n\nIf this works, please reply with a clear yes to the fee above. If you would like different terms, tell us what you have in mind.${sign}`,
+    body: `${hello(i)}I'm reaching out from Glowleaf, a skincare brand based in Mumbai. We're putting together creators for our ${i.campaign} campaign, and we'd love for you to be one of them.\n\nHere's what we have in mind:\n\n${terms(i, i.state.standardPaise)}\n\nIf this sounds good, just reply "yes" and we'll lock it in. If you'd like to talk about the fee or anything else, tell us what you have in mind and we'll do our best to make it work.\n\nAnd if it isn't for you, no worries at all. A quick note is plenty, and we won't follow up.${sign}`,
   };
 }
 
@@ -63,20 +69,20 @@ export function applyReply(i: InvView, facts: Facts, n: number): Step {
   const intents: Intent[] = [];
   switch (action.kind) {
     case "CONFIRM":
-      intents.push(creatorMail(i, "confirmation", "Confirmed", `Thank you, we have you confirmed at ${inr(action.feePaise)}.\n\n${terms(i)}`, n)); break;
+      intents.push(creatorMail(i, "confirmation", "You're confirmed", `Wonderful, you're confirmed! Thank you for saying yes. Here's what we've agreed:\n\n${terms(i, action.feePaise)}\n\nOur team will be in touch soon with next steps. We're really looking forward to working with you.`, n)); break;
     case "REQUEST_COMMITMENT":
-      intents.push(creatorMail(i, "commitment", "Please confirm the fee", `We can agree to ${inr(action.feePaise)} for the terms below. Please reply with a clear yes to confirm.\n\n${terms(i)}`, n)); break;
+      intents.push(creatorMail(i, "commitment", "Please confirm the fee", `Thanks for sharing your rate. We can do ${inr(action.feePaise)} for this collaboration:\n\n${terms(i, action.feePaise)}\n\nIf you're happy with that, just reply "yes" and we'll confirm everything on our side.`, n)); break;
     case "COUNTER_MAX":
-      intents.push(creatorMail(i, "counter", "Our best offer", `The most we can offer for these terms is ${inr(action.feePaise)}. Please reply with a clear yes if that works.\n\n${terms(i)}`, n)); break;
+      intents.push(creatorMail(i, "counter", "Our best offer", `Thank you for being upfront about your rate. We'd really like to work together, and ${inr(action.feePaise)} is the most we're able to offer for this scope:\n\n${terms(i, action.feePaise)}\n\nIf that works for you, just reply "yes" and we'll lock it in.`, n)); break;
     case "CLARIFY":
-      intents.push(creatorMail(i, "clarification", "Quick clarification", `Thanks for your reply. To confirm, are you happy to proceed at ${inr(i.state.offerPaise)} for the terms below? Please reply yes or no.\n\n${terms(i)}`, n)); break;
+      intents.push(creatorMail(i, "clarification", "Quick question", `Thanks for getting back to us! So that we get this exactly right, are you happy to go ahead at ${inr(i.state.offerPaise)} for the following?\n\n${terms(i, i.state.offerPaise)}\n\nA simple "yes" or "no" is all we need.`, n)); break;
     case "DECLINE":
-      intents.push(creatorMail(i, "decline", "Thank you", "Thank you for your time. We are unable to proceed on these terms, and we will not follow up further.", n)); break;
+      intents.push(creatorMail(i, "decline", "Thank you", "Thank you so much for considering this, and for letting us know. We understand it isn't the right fit this time. We won't follow up again, and we wish you all the best with your content.", n)); break;
     case "ESCALATE":
       intents.push({
         purpose: "escalation", kind: "escalation", to: i.managerEmail, key: `${i.inviteId}:escalation`,
         subject: subjects.escalation(i),
-        body: `Invitation ${i.inviteId} (${i.creatorName}) needs your decision.\n\nRequest: ${action.reason}\nCreator wrote: "${facts.evidence}"\nCurrent offer: ${inr(i.state.offerPaise)}\nQuestion: ${action.question}\n\n${terms(i)}`,
+        body: `Hi,\n\nA creator's reply on ${i.inviteId} needs your decision. Automated replies on this invitation are paused, and nothing has been agreed or declined on this point.\n\n  Creator: ${i.creatorName}\n  Campaign: ${i.campaign} (${i.product})\n  Current offer: ${inr(i.state.offerPaise)}\n  Raised: ${action.reason.replace(/_/g, " ")}\n\nThey wrote: "${facts.evidence}"\n\nThe decision for you: ${action.question}\n\nWarm regards,\nGlowleaf`,
       }); break;
     default: break; // SUPPRESS and NONE send nothing
   }
@@ -91,7 +97,7 @@ export function applyTimer(i: InvView, elapsedMin: number, n = 0): Step {
   if (elapsedMin >= REMINDER_AFTER_MIN && i.initialSent && !i.hasReplied && !i.reminderSent) {
     return {
       state: s, reminderSent: true,
-      intents: [creatorMail(i, "reminder", "Reminder", `Just a reminder about our invitation. If you are interested, please reply with a clear yes to ${inr(s.offerPaise)}.\n\n${terms(i)}`, n)],
+      intents: [creatorMail(i, "reminder", "Reminder", `Just a gentle nudge in case my earlier note got buried. We'd still love to have you on board:\n\n${terms(i, s.offerPaise)}\n\nIf you're interested, reply "yes" and we'll take it from there. If the timing isn't right, no problem at all, and this is the only reminder we'll send.`, n)],
     };
   }
   return { state: s, intents: [] };
