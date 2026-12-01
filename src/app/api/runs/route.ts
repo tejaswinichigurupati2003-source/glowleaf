@@ -28,8 +28,11 @@ export async function POST(req: NextRequest) {
     const lim = limits();
     const form = await req.formData().catch(() => null);
     const file = form?.get("file");
-    const fallbackEmail = String(form?.get("fallbackEmail") ?? "").trim();
     const mode = form?.get("mode") === "live" ? "live" : "simulation";
+    // A script that sends only the workbook has no uploader email to give. Simulation never sends email, so it gets a
+    // placeholder; live runs and the UI always supply a real one.
+    const emailField = form?.get("fallbackEmail");
+    const fallbackEmail = emailField == null && mode === "simulation" ? "uploader@unspecified.invalid" : String(emailField ?? "").trim();
     if (!(file instanceof File)) return json({ error: "missing_file", message: "Choose an .xlsx workbook." }, 400);
     if (!EMAIL.test(fallbackEmail)) return json({ error: "bad_email", message: "Enter a valid uploader email for reports." }, 400);
     if (file.size > lim.maxUploadBytes) return json({ error: "too_large", message: `File exceeds ${lim.maxUploadBytes} bytes.` }, 413);
