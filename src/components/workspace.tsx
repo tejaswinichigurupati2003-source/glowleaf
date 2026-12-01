@@ -17,6 +17,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   const [site, setSite] = useState<SiteStatus | null>(null);
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
   const [owner, setOwner] = useState(false);
+  const [openView, setOpenView] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [mode, setMode] = useState<"simulation" | "live">("simulation");
@@ -24,7 +25,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadRuns = useCallback(async () => {
-    try { const r = await api<{ runs: RunSummary[]; owner?: boolean }>("/api/runs"); setRuns(r.runs); setOwner(!!r.owner); }
+    try { const r = await api<{ runs: RunSummary[]; owner?: boolean; open?: boolean }>("/api/runs"); setRuns(r.runs); setOwner(!!r.owner); setOpenView(!!r.open); }
     catch (e) { setLoadError((e as ApiError).message); setRuns([]); }
   }, []);
   const loadDetail = useCallback(async (id: string) => {
@@ -86,6 +87,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
                 className={`mono rounded-full px-4 py-1.5 text-[11px] uppercase tracking-wide ${mode === m ? "bg-accent text-accent-ink" : "bg-transparent text-muted hover:text-ink"}`}>{m}</button>
             ))}
           </div>
+          {openView && !owner && <span className="mono hidden items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[11px] uppercase text-muted md:inline-flex" data-testid="open-view"><Pixel name="shield" size={12} />Open view · all campaigns · read-only</span>}
           <OwnerControl owner={owner} onChange={() => { setActiveId(null); setDetail(null); loadRuns(); }} />
           <DeviceLink />
           <SiteHealth site={site} />
@@ -186,6 +188,7 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
   const clock = r.simClock ? new Date(r.simClock) : new Date();
   const elapsed = r.startedAt ? Math.max(0, (clock.getTime() - new Date(r.startedAt).getTime()) / 60000) : 0;
   const live = r.mode === "live";
+  const viewOnly = d.canAct === false;
   const liveBlocked = live && !(site?.liveEnabled);
   const blockingFailures = d.failures.filter((f) => f.blocking);
   const startNeedsToken = live && r.status === "uploaded" && !!turnstileSiteKey;
@@ -238,16 +241,16 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
 
       {r.status === "uploaded" && (
         <Preview d={d} blocked={liveBlocked} startNeedsToken={startNeedsToken} token={token} setToken={setToken} siteKey={turnstileSiteKey}
-          onStart={() => act(`/api/runs/${r.id}/start`, { turnstileToken: token }, "Start")} />
+          viewOnly={viewOnly} onStart={() => act(`/api/runs/${r.id}/start`, { turnstileToken: token }, "Start")} />
       )}
 
-      {r.status === "start_failed" && (
+      {r.status === "start_failed" && !viewOnly && (
         <Banner tone="bad" title="Run did not start. Nothing was sent to creators.">
           <ActionButton primary onAction={() => act(`/api/runs/${r.id}/retry`, { restart: true }, "Retry start")} pendingLabel="Retrying…">Retry start</ActionButton>
         </Banner>
       )}
 
-      {r.mode === "simulation" && ACTIVE.includes(r.status) && (
+      {r.mode === "simulation" && ACTIVE.includes(r.status) && !viewOnly && (
         <div className="card flex flex-wrap items-center gap-2 px-4 py-3" role="group" aria-label="Simulation controls">
           <span className="mono text-[11px] uppercase text-muted">Simulated clock</span>
           <span className="mono">{clock.toLocaleTimeString()}</span>
@@ -310,8 +313,8 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
   );
 }
 
-function Preview({ d, blocked, startNeedsToken, token, setToken, siteKey, onStart }: {
-  d: RunDetail; blocked: boolean; startNeedsToken: boolean; token: string | null; setToken: (t: string | null) => void; siteKey: string; onStart: () => Promise<void>;
+function Preview({ d, blocked, viewOnly, startNeedsToken, token, setToken, siteKey, onStart }: {
+  d: RunDetail; blocked: boolean; viewOnly: boolean; startNeedsToken: boolean; token: string | null; setToken: (t: string | null) => void; siteKey: string; onStart: () => Promise<void>;
 }) {
   const live = d.run.mode === "live";
   return (
@@ -347,12 +350,13 @@ function Preview({ d, blocked, startNeedsToken, token, setToken, siteKey, onStar
       )}
       <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
         {startNeedsToken && <Turnstile siteKey={siteKey} onToken={setToken} />}
-        <ActionButton primary onAction={onStart} pendingLabel="Starting…" disabled={blocked || (startNeedsToken && !token)}
+        <ActionButton primary onAction={onStart} pendingLabel="Starting…" disabled={blocked || viewOnly || (startNeedsToken && !token)}
           title={blocked ? "Live outreach is unavailable until integrations are configured" : undefined}>
           {live ? "Start live outreach" : "Start simulation"}
         </ActionButton>
-        {blocked && <span className="text-warn font-semibold">Live outreach unavailable: Gmail setup pending or integrations incomplete.</span>}
-        {live && !blocked && <span className="text-muted">Real emails will be sent to the creators above.</span>}
+        {viewOnly && <span className="text-muted">View only: this campaign belongs to another browser, so it can only be started from there.</span>}
+        {!viewOnly && blocked && <span className="text-warn font-semibold">Live outreach unavailable: Gmail setup pending or integrations incomplete.</span>}
+        {live && !blocked && !viewOnly && <span className="text-muted">Real emails will be sent to the creators above.</span>}
       </div>
     </section>
   );
@@ -388,7 +392,7 @@ function AttentionQueue({ d, onRetry, onSelect }: { d: RunDetail; onRetry: (path
       <ul>
         {d.failures.map((f: Failure) => {
           const outboxId = f.operation.startsWith("send:") ? f.operation.slice(5) : f.operation.startsWith("quota:") ? f.operation.slice(6) : null;
-          const canRetry = outboxId && stuck.some((o) => o.id === outboxId);
+          const canRetry = d.canAct !== false && outboxId && stuck.some((o) => o.id === outboxId);
           const inv = d.invitations.find((i) => i.id === f.invitationId);
           return (
             <li key={f.id} className="border-t border-line px-3 py-2">
@@ -422,7 +426,7 @@ const PRESETS = [
 function DetailPanel({ inv, d, onSimReply }: { inv: InvRow | null; d: RunDetail; onSimReply: (inviteId: string, text: string) => Promise<void> }) {
   const [text, setText] = useState("");
   if (!inv) return <aside className="card p-4 text-muted" aria-label="Invitation detail">Select an invitation to see its terms, messages and decision evidence.</aside>;
-  const canSim = d.run.mode === "simulation" && ACTIVE.includes(d.run.status) && !inv.outcome && inv.stage !== "INITIAL_PENDING";
+  const canSim = d.canAct !== false && d.run.mode === "simulation" && ACTIVE.includes(d.run.status) && !inv.outcome && inv.stage !== "INITIAL_PENDING";
   const fails = d.failures.filter((f) => f.invitationId === inv.id);
   return (
     <aside className="card min-w-0" aria-label="Invitation detail" data-testid="detail">

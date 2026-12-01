@@ -22,6 +22,8 @@ export interface RunDetail {
   sampleOutreach: { to: string; subject: string; body: string } | null;
   failures: Failure[]; outbox: OutboxRow[]; events: { type: string; at: string; invitationId: string | null }[];
   gmail: "pending" | "connected" | "reauth_required" | "wrong_mailbox";
+  /** False when the viewer may read this campaign but not act on it (open view, someone else's run). */
+  canAct?: boolean;
 }
 export interface SiteStatus { database: string; gmail: string; gemini: string; turnstile: string; liveEnabled: boolean }
 export interface ValidationError { sheet: string; row: number; field: string; message: string }

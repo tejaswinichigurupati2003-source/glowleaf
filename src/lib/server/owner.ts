@@ -17,6 +17,13 @@ export function isOwner(req: NextRequest, now = Date.now()): boolean {
   return tag === "owner" && Number(exp) > now;
 }
 
+/**
+ * Optional deployment setting. When OWNER_VIEW_OPEN=true every visitor can READ every campaign (read-only).
+ * Acting on a campaign (start, retry, simulate) still needs the real owner or the campaign's own browser.
+ * Off by default: campaigns contain creator emails and fees.
+ */
+export const openView = () => process.env.OWNER_VIEW_OPEN === "true";
+
 const base = { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", path: "/" };
 
 export function setOwnerCookie(res: NextResponse) {
