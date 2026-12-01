@@ -16,6 +16,12 @@ const GLYPHS: Record<string, string[]> = {
   alert: ["...XX...", "...XX...", "..XXXX..", "..XXXX..", ".XXXXXX.", ".XXXXXX.", "XXXXXXXX", "...XX..."],
   mail: ["XXXXXXXX", "XX....XX", "X.X..X.X", "X..XX..X", "X......X", "X......X", "X......X", "XXXXXXXX"],
   dot: ["........", "........", "..XXXX..", ".XXXXXX.", ".XXXXXX.", "..XXXX..", "........", "........"],
+  up: ["...XX...", "..XXXX..", ".XXXXXX.", "...XX...", "...XX...", "...XX...", "XXXXXXXX", "XXXXXXXX"],
+  shield: ["XXXXXXXX", "X.XXXX.X", "X.XXXX.X", "X.XXXX.X", ".XXXXXX.", "..XXXX..", "...XX...", "........"],
+  list: ["XX.XXXXX", "........", "XX.XXXXX", "........", "XX.XXXXX", "........", "XX.XXXXX", "........"],
+  play: ["X.......", "XX......", "XXX.....", "XXXX....", "XXXX....", "XXX.....", "XX......", "X......."],
+  lock: ["..XXXX..", ".X....X.", ".X....X.", "XXXXXXXX", "XXXXXXXX", "XXX..XXX", "XXXXXXXX", "XXXXXXXX"],
+  cloud: ["........", "...XXX..", ".XXXXXX.", "XXXXXXXX", "XXXXXXXX", ".XXXXXX.", "........", "........"],
 };
 
 export function Pixel({ name, size = 14, className = "" }: { name: keyof typeof GLYPHS; size?: number; className?: string }) {

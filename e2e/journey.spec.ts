@@ -128,3 +128,17 @@ test("another visitor cannot open someone else's run", async ({ page, browser })
   expect(res.status()).toBe(404);
   await other.close();
 });
+
+test("landing explains the product and the sample workbook runs a simulation in two clicks", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("two hours");
+  await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Built-in guardrails" })).toBeVisible();
+  await expect(page.getByText("INV-001 | CONFIRMED | 12000")).toBeVisible();
+  await page.getByRole("button", { name: "Use sample workbook" }).click();
+  await expect(page.getByText("Sample workbook loaded")).toBeVisible();
+  await page.getByTestId("email").fill("owner@brand.in");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await expect(page.getByTestId("preview")).toBeVisible();
+  await expect(page.getByTestId("exposure")).toHaveText("₹49,000");
+});

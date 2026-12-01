@@ -17,6 +17,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { GLOWLEAF_LOCAL_DB: "1", GLOWLEAF_LOCAL_DB_DIR: "memory://", APP_URL: `http://localhost:${PORT}` },
+    // DATABASE_URL is forced empty so tests never touch a real database even when .env.local defines one.
+    env: { DATABASE_URL: "", GLOWLEAF_LOCAL_DB: "1", GLOWLEAF_LOCAL_DB_DIR: "memory://", APP_URL: `http://localhost:${PORT}`, GOOGLE_CLIENT_ID: "", GEMINI_API_KEY: "" },
   },
 });

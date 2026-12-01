@@ -24,6 +24,17 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
   const [active, setActive] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  /** Fetch the template and put it in the file input, so a first-time visitor can try a simulation in two clicks. */
+  async function loadSample() {
+    const blob = await (await fetch("/api/template")).blob();
+    const f = new File([blob], "Glowleaf_Input_Template.xlsx", { type: blob.type });
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    if (fileRef.current) fileRef.current.files = dt.files;
+    setFile(f); setInvalid(null); setCampaigns(["Glow Serum Launch"]); setProducts({ "Glow Serum Launch": "Glow Serum" });
+    setMessage("Sample workbook loaded. Add your email and validate. Simulation mode never sends email.");
+  }
+
   async function submit() {
     setMessage(null); setInvalid(null);
     if (!file) return setMessage("Choose an .xlsx workbook.");
@@ -79,6 +90,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
           <ActionButton primary onAction={submit} pendingLabel="Validating…" disabled={!file || !email || !productsReady}>
             {campaigns ? "Validate and preview" : "Upload and validate"}
           </ActionButton>
+          <ActionButton onAction={loadSample} pendingLabel="Loading…">Use sample workbook</ActionButton>
           <a className="text-accent underline" href="/api/template" download>Download template</a>
           <span className="mono ml-auto text-[11px] uppercase text-muted">Mode: {mode}</span>
         </div>

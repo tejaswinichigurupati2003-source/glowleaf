@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "./api";
 import type { Failure, InvRow, RunDetail, RunSummary, SiteStatus } from "./types";
 import { ActionButton, Banner, inr, OUTCOME_LABEL, OutcomeBadge, Pixel, Segments, type Outcome } from "./ui";
+import { FormatGuide, Guardrails, Hero, HowItWorks } from "./landing";
 import { UploadPanel } from "./upload";
 
 type Filter = Outcome | "OPEN" | null;
@@ -96,7 +97,19 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
             <div className="flex items-start gap-2"><div className="flex-1"><Banner tone={notice.tone} title={notice.text} /></div>
               <button className="btn" onClick={() => setNotice(null)}>Dismiss</button></div>
           )}
-          {!detail && <UploadPanel mode={mode} onCreated={adopt} />}
+          {!detail && (
+            <>
+              <Hero />
+              <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+                <div className="min-w-0 space-y-4">
+                  <UploadPanel mode={mode} onCreated={adopt} />
+                  <HowItWorks />
+                </div>
+                <FormatGuide />
+              </div>
+              <Guardrails />
+            </>
+          )}
           {detail && <RunView d={detail} site={site} turnstileSiteKey={turnstileSiteKey} setDetail={setDetail} setNotice={setNotice} />}
         </main>
       </div>
