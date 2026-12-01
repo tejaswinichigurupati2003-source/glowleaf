@@ -16,22 +16,22 @@ const GUARDRAILS = [
   { icon: "list", title: "Full evidence trail", text: "Each decision stores the creator's words, the interpretation and the action taken." },
 ] as const;
 
-export function Hero() {
+export function Hero({ compact = false }: { compact?: boolean }) {
   return (
     <section className="card" aria-labelledby="hero-h">
-      <div className="grid-accent border-b border-line px-5 py-6 sm:px-8 sm:py-8">
+      <div className={`grid-accent border-b border-line px-5 sm:px-8 ${compact ? "py-5 sm:py-6" : "py-6 sm:py-8"}`}>
         <div className="mono mb-4 inline-flex items-center gap-2.5 rounded-full border border-line bg-canvas py-1 pl-1.5 pr-3.5 text-[11px] uppercase tracking-wide text-muted">
           <span className="flex h-4 w-4 items-center justify-center rounded-full bg-blush"><span className="h-1.5 w-1.5 rounded-full bg-copper" /></span>
           Creator collaboration operations
         </div>
-        <h1 id="hero-h" className="max-w-3xl font-[family-name:var(--font-heading)] text-5xl font-semibold leading-[1.02] sm:text-6xl">
+        <h1 id="hero-h" className={`max-w-3xl font-[family-name:var(--font-heading)] font-semibold leading-[1.02] ${compact ? "text-3xl sm:text-4xl" : "text-5xl sm:text-6xl"}`}>
           Lock every creator deal in <span className="text-copper-deep">two hours</span>, not nine days.
         </h1>
-        <p className="mt-4 max-w-2xl text-lg text-muted">
+        <p className={`max-w-2xl text-muted ${compact ? "mt-2 text-base" : "mt-4 text-lg"}`}>
           Upload your roster. Glowleaf negotiates fees within the limits you approved, escalates what needs a human, and reports back once with every creator accounted for.
         </p>
       </div>
-      <dl className="grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      {!compact && <dl className="grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {[
           ["2 h", "From upload to every creator accounted for"],
           ["3", "Automated negotiation replies at most per creator"],
@@ -42,7 +42,7 @@ export function Hero() {
             <dd className="text-muted">{label}</dd>
           </div>
         ))}
-      </dl>
+      </dl>}
     </section>
   );
 }

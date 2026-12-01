@@ -25,4 +25,9 @@ export interface RunDetail {
 }
 export interface SiteStatus { database: string; gmail: string; gemini: string; turnstile: string; liveEnabled: boolean }
 export interface ValidationError { sheet: string; row: number; field: string; message: string }
-export interface RunSummary { id: string; mode: "simulation" | "live"; status: string; createdAt: string; campaigns: string[] }
+export interface RunSummary {
+  id: string; mode: "simulation" | "live"; status: string; createdAt: string; startedAt: string | null; deadlineAt: string | null; completedAt: string | null;
+  campaigns: string[]; products: string[]; total: number;
+  counts: { CONFIRMED: number; ESCALATED: number; DECLINED: number; NO_RESPONSE: number; OPEN: number };
+  confirmedPaise: number; maxExposurePaise: number; replied: number; emailsSent: number; repliesReceived: number; needsAttention: number;
+}

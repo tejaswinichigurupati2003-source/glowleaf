@@ -5,6 +5,7 @@ import type { Failure, InvRow, RunDetail, RunSummary, SiteStatus } from "./types
 import { ActionButton, Banner, inr, OUTCOME_LABEL, OutcomeBadge, Pixel, Segments, type Outcome } from "./ui";
 import { MailActivity } from "./activity";
 import { FormatGuide, Guardrails, Hero, HowItWorks } from "./landing";
+import { Overview } from "./overview";
 import { UploadPanel } from "./upload";
 
 type Filter = Outcome | "OPEN" | null;
@@ -54,6 +55,20 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
     if (status) loadRuns(); // keep the sidebar status in step with the open run
   }, [status, loadRuns]);
 
+  // Returning to the home overview always shows current numbers, not the list from when it was last open.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!activeId) loadRuns();
+  }, [activeId, loadRuns]);
+
+  // Keep the home overview fresh while any campaign is still running.
+  const anyActive = !!runs?.some((r) => ACTIVE.includes(r.status));
+  useEffect(() => {
+    if (activeId || !anyActive) return;
+    const t = setInterval(() => { if (document.visibilityState === "visible") loadRuns(); }, 15000);
+    return () => clearInterval(t);
+  }, [activeId, anyActive, loadRuns]);
+
   const adopt = (d: RunDetail) => { setDetail(d); setActiveId(d.run.id); loadRuns(); };
 
   return (
@@ -100,9 +115,10 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
           )}
           {!detail && (
             <>
-              <Hero />
+              <Hero compact={!!runs?.length} />
+              {!!runs?.length && <Overview runs={runs} onOpen={setActiveId} />}
               <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
-                <div className="min-w-0 space-y-4">
+                <div id="new-upload" className="min-w-0 scroll-mt-20 space-y-4">
                   <UploadPanel mode={mode} onCreated={adopt} />
                   <HowItWorks />
                 </div>

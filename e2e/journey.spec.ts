@@ -158,3 +158,33 @@ test("landing explains the product and the sample workbook runs a simulation in 
   await expect(page.getByTestId("preview")).toBeVisible();
   await expect(page.getByTestId("exposure")).toHaveText("₹49,000");
 });
+
+test("home shows every campaign's performance and opens a campaign from its card", async ({ page }) => {
+  await upload(page, await workbook());
+  await page.getByTestId("product").fill("Glow Serum");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  await page.getByRole("button", { name: "Open INV-001" }).click();
+  await page.getByTestId("detail").getByRole("button", { name: "Accept offer" }).click();
+  await expect(page.getByTestId("counter-CONFIRMED")).toContainText("1");
+
+  await page.getByRole("button", { name: "+ New upload" }).click(); // back to the home overview
+  const overview = page.getByTestId("overview");
+  await expect(overview).toBeVisible();
+  await expect(overview).toContainText("Campaign performance");
+  await expect(overview.getByText("Creators contacted")).toBeVisible();
+  await expect(overview).toContainText("₹10,000 agreed");
+  const card = page.getByTestId("campaign-card");
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Glow Serum Launch");
+  await expect(card).toContainText("1 confirmed");
+  await expect(card).toContainText("1 in progress");
+
+  await overview.getByRole("button", { name: "live", exact: true }).click(); // scope filter hides simulation runs
+  await expect(page.getByTestId("campaign-card")).toHaveCount(0);
+  await overview.getByRole("button", { name: "all", exact: true }).click();
+
+  await page.getByTestId("campaign-card").click();
+  await expect(page.getByTestId("run-status")).toHaveText("running");
+  await expect(page.getByTestId("counter-CONFIRMED")).toContainText("1");
+});

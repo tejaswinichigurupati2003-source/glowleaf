@@ -73,13 +73,13 @@ describe("simulation adapters", () => {
 describe("email rendering and headers", () => {
   const decode = (raw: string) => Buffer.from(raw, "base64url").toString("utf8");
   const body = "Hi Riya,\n\nHere's the plan:\n\n  Campaign: Glow Serum Launch\n  Fee: ₹10,000\n\nWarm regards,\nGlowleaf";
-  it("sends creator mail as plain personal text with a display name and no bulk-mail markers", () => {
+  it("sends creator mail as polished multipart (plain + branded HTML) with a display name", () => {
     const m = decode(buildRaw({ to: "r@x.in", subject: "[INV-001] Hello", body, key: "k", kind: "creator" }, "me@x.in", "Glowleaf Creator Partnerships"));
     expect(m).toContain('From: "Glowleaf Creator Partnerships" <me@x.in>');
+    expect(m).toContain("multipart/alternative; boundary=");
     expect(m).toContain("Content-Type: text/plain");
-    expect(m).not.toContain("text/html");
-    expect(m).not.toContain("multipart");
-    expect(m).not.toContain("List-Unsubscribe");
+    expect(m).toContain("Content-Type: text/html");
+    expect(m).not.toContain("List-Unsubscribe"); // one-to-one negotiation, not bulk mail
     expect(m).not.toContain("X-Glowleaf-Key");
   });
   it("threads replies with In-Reply-To and References and keeps the subject unchanged", () => {

@@ -1,11 +1,10 @@
 import { NextRequest } from "next/server";
-import { desc, eq } from "drizzle-orm";
-import { schema } from "@/lib/db/client";
 import { limits } from "@/lib/config/readiness";
 import { parseWorkbook, validateWorkbook } from "@/lib/domain/workbook";
 import { createRun } from "@/lib/server/processor";
 import { ensureVisitor, handle, json, sameOrigin, visitorOf, withCookie } from "@/lib/server/http";
 import { runDetail } from "@/lib/server/detail";
+import { runSummaries } from "@/lib/server/summaries";
 import { sendErrorReport } from "@/lib/server/errorReport";
 
 export const runtime = "nodejs";
@@ -15,8 +14,7 @@ export async function GET(req: NextRequest) {
   return handle(async (db) => {
     const v = await visitorOf(db, req);
     if (!v) return json({ runs: [] });
-    const rows = await db.select().from(schema.runs).where(eq(schema.runs.visitorId, v.id)).orderBy(desc(schema.runs.createdAt));
-    return json({ runs: rows.map((r) => ({ id: r.id, mode: r.mode, status: r.status, createdAt: r.createdAt, campaigns: Object.keys(r.products) })) });
+    return json({ runs: await runSummaries(db, v.id) });
   });
 }
 
