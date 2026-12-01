@@ -47,3 +47,13 @@ npm run dev
 | Turnstile | Pending: no keys supplied |
 | Vercel Workflow execution | Not yet implemented |
 | Deployment | Not yet done |
+
+## Email deliverability (cold mail from a new sender)
+
+Mail to people who have never heard from the sender often lands in Spam at first, even when SPF, DKIM and DMARC pass. This is reputation, not a bug. What helps, in order of impact:
+
+1. **Ask the first recipients to rescue it.** In Spam, click "Not spam", then add the sender to Contacts. A reply from the recipient builds trust faster than anything else.
+2. **Keep creator mail personal.** Creator emails are plain text with a display name, no HTML template and no unsubscribe header, since those push mail to Promotions, Updates or Spam. Manager reports are branded HTML.
+3. **Start small.** Send to a few creators first, then ramp up. The per-day caps (`MAX_CREATOR_EMAILS_PER_DAY`) protect reputation as well as quota.
+4. **Domain hardening (Workspace admin).** Move DKIM to a 2048-bit key (Admin console > Apps > Gmail > Authenticate email), and move DMARC from `p=none` toward `quarantine` once reports look clean.
+5. **Use a mailbox with history.** A mailbox that has sent and received real conversations delivers better than a brand-new one.
