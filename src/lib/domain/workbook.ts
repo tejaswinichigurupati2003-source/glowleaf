@@ -1,0 +1,150 @@
+import ExcelJS from "exceljs";
+
+export const CREATOR_HEADERS = ["creator_id", "name", "email", "niche", "standard_fee", "max_fee"] as const;
+export const INVITATION_HEADERS = ["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email"] as const;
+
+export interface RawCell { value: unknown; formula: boolean }
+export type RawRow = Record<string, RawCell>;
+export interface RawWorkbook { creators: RawRow[] | null; invitations: RawRow[] | null; headerErrors: string[] }
+
+export interface ValidationError { sheet: string; row: number; field: string; message: string }
+export interface Creator { id: string; name: string; email: string; niche: string; standardPaise: number; maxPaise: number }
+export interface Invitation {
+  id: string; creatorId: string; campaign: string; deliverables: string; postDeadline: string; managerEmail: string; row: number;
+}
+export interface ValidationResult {
+  ok: boolean; errors: ValidationError[]; warnings: ValidationError[];
+  creators: Creator[]; invitations: Invitation[];
+}
+export interface ValidateOptions { live: boolean; maxInvitations: number; now?: Date }
+
+const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}$/;
+const PLACEHOLDER = /@(example\.(com|org|net)|test|invalid|localhost)$/i;
+
+function cellValue(c: ExcelJS.Cell): RawCell {
+  const v = c.value as unknown;
+  if (v && typeof v === "object" && "formula" in (v as object)) return { value: (v as { result?: unknown }).result, formula: true };
+  if (v && typeof v === "object" && "sharedFormula" in (v as object)) return { value: (v as { result?: unknown }).result, formula: true };
+  if (v && typeof v === "object" && "richText" in (v as object))
+    return { value: (v as { richText: { text: string }[] }).richText.map((t) => t.text).join(""), formula: false };
+  if (v && typeof v === "object" && "text" in (v as object)) return { value: (v as { text: string }).text, formula: false }; // hyperlink cell
+  return { value: v, formula: false };
+}
+
+function readSheet(ws: ExcelJS.Worksheet | undefined, headers: readonly string[], label: string, headerErrors: string[]): RawRow[] | null {
+  if (!ws) { headerErrors.push(`Missing sheet "${label}"`); return null; }
+  const found = headers.map((_, i) => String(ws.getRow(1).getCell(i + 1).value ?? "").trim());
+  if (headers.some((h, i) => found[i] !== h)) {
+    headerErrors.push(`Sheet "${label}" must have headers exactly: ${headers.join(", ")}`);
+    return null;
+  }
+  const rows: RawRow[] = [];
+  for (let r = 2; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r);
+    const raw: RawRow = {};
+    headers.forEach((h, i) => { raw[h] = cellValue(row.getCell(i + 1)); });
+    raw.__row = { value: r, formula: false };
+    if (headers.some((h) => str(raw[h]) !== "")) rows.push(raw);
+  }
+  return rows;
+}
+
+export async function parseWorkbook(buf: ArrayBuffer | Buffer): Promise<RawWorkbook> {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf as ArrayBuffer);
+  const headerErrors: string[] = [];
+  return {
+    creators: readSheet(wb.getWorksheet("Creators"), CREATOR_HEADERS, "Creators", headerErrors),
+    invitations: readSheet(wb.getWorksheet("Invitations"), INVITATION_HEADERS, "Invitations", headerErrors),
+    headerErrors,
+  };
+}
+
+const str = (c: RawCell | undefined) => (c?.value == null ? "" : String(c.value instanceof Date ? c.value.toISOString() : c.value).trim());
+
+/** Explicit parsing only: Excel Date, or ISO yyyy-mm-dd. Returns ISO date or null. */
+export function parseDate(v: unknown): string | null {
+  if (v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0, 10);
+  if (typeof v === "string") {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
+    if (!m) return null;
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? v.trim() : null;
+  }
+  return null;
+}
+
+function parseFee(v: unknown): number | null {
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+(\.\d{1,2})?$/.test(v.trim()) ? Number(v) : NaN;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+}
+
+export function validateWorkbook(raw: RawWorkbook, opts: ValidateOptions): ValidationResult {
+  const errors: ValidationError[] = [];
+  const warnings: ValidationError[] = [];
+  const err = (sheet: string, row: number, field: string, message: string) => errors.push({ sheet, row, field, message });
+  raw.headerErrors.forEach((m) => err("Workbook", 0, "-", m));
+  const creators: Creator[] = [];
+  const invitations: Invitation[] = [];
+  if (!raw.creators || !raw.invitations) return { ok: false, errors, warnings, creators, invitations };
+
+  const noFormula = (sheet: string, row: number, r: RawRow, fields: readonly string[]) => {
+    for (const f of fields) if (r[f]?.formula) err(sheet, row, f, "Formulas are not accepted. Replace with a literal value.");
+  };
+  const required = (sheet: string, row: number, r: RawRow, f: string) => {
+    const v = str(r[f]);
+    if (!v) err(sheet, row, f, "Required value is missing.");
+    return v;
+  };
+
+  const seenC = new Map<string, number>();
+  for (const r of raw.creators) {
+    const row = r.__row.value as number;
+    noFormula("Creators", row, r, CREATOR_HEADERS);
+    const id = required("Creators", row, r, "creator_id");
+    const name = required("Creators", row, r, "name");
+    const email = required("Creators", row, r, "email");
+    const niche = str(r.niche);
+    if (id && seenC.has(id)) err("Creators", row, "creator_id", `Duplicate creator_id (first seen at row ${seenC.get(id)}).`);
+    else if (id) seenC.set(id, row);
+    if (email && !EMAIL.test(email)) err("Creators", row, "email", "Invalid email address.");
+    else if (email && PLACEHOLDER.test(email)) {
+      (opts.live ? errors : warnings).push({ sheet: "Creators", row, field: "email", message: "Placeholder address is unsuitable for live delivery." });
+    }
+    const std = parseFee(r.standard_fee.value), max = parseFee(r.max_fee.value);
+    if (std === null) err("Creators", row, "standard_fee", "Must be a finite positive number.");
+    if (max === null) err("Creators", row, "max_fee", "Must be a finite positive number.");
+    if (std !== null && max !== null && std > max) err("Creators", row, "standard_fee", "Standard fee must not exceed max_fee.");
+    if (id && name && email && std !== null && max !== null) creators.push({ id, name, email: email.toLowerCase(), niche, standardPaise: std, maxPaise: max });
+  }
+
+  const ids = new Set(creators.map((c) => c.id));
+  const seenI = new Map<string, number>();
+  const now = opts.now ?? new Date();
+  const today = now.toISOString().slice(0, 10);
+  if (raw.invitations.length > opts.maxInvitations)
+    err("Invitations", 0, "-", `Upload has ${raw.invitations.length} invitations; the limit is ${opts.maxInvitations}.`);
+  for (const r of raw.invitations) {
+    const row = r.__row.value as number;
+    noFormula("Invitations", row, r, INVITATION_HEADERS);
+    const id = required("Invitations", row, r, "invite_id");
+    const creatorId = required("Invitations", row, r, "creator_id");
+    const campaign = required("Invitations", row, r, "campaign");
+    const deliverables = required("Invitations", row, r, "deliverables");
+    const manager = required("Invitations", row, r, "manager_email");
+    if (id && seenI.has(id)) err("Invitations", row, "invite_id", `Duplicate invite_id (first seen at row ${seenI.get(id)}).`);
+    else if (id) seenI.set(id, row);
+    if (creatorId && !seenC.has(creatorId)) err("Invitations", row, "creator_id", `Creator "${creatorId}" is not listed on the Creators sheet.`);
+    else if (creatorId && !ids.has(creatorId)) err("Invitations", row, "creator_id", `Creator "${creatorId}" has invalid data on the Creators sheet.`);
+    if (manager && !EMAIL.test(manager)) err("Invitations", row, "manager_email", "Invalid email address.");
+    else if (manager && PLACEHOLDER.test(manager)) {
+      (opts.live ? errors : warnings).push({ sheet: "Invitations", row, field: "manager_email", message: "Placeholder address is unsuitable for live delivery." });
+    }
+    const date = parseDate(r.post_deadline.value);
+    if (!date) err("Invitations", row, "post_deadline", "Use an Excel date or ISO format yyyy-mm-dd.");
+    else if (opts.live && date <= today) err("Invitations", row, "post_deadline", "Posting deadline must be in the future for live runs.");
+    if (id && creatorId && ids.has(creatorId) && campaign && deliverables && manager && date)
+      invitations.push({ id, creatorId, campaign, deliverables, postDeadline: date, managerEmail: manager.toLowerCase(), row });
+  }
+  return { ok: errors.length === 0, errors, warnings, creators, invitations };
+}

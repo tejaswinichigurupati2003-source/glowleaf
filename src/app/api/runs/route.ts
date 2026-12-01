@@ -1,0 +1,66 @@
+import { NextRequest } from "next/server";
+import { desc, eq } from "drizzle-orm";
+import { schema } from "@/lib/db/client";
+import { limits } from "@/lib/config/readiness";
+import { parseWorkbook, validateWorkbook } from "@/lib/domain/workbook";
+import { createRun } from "@/lib/server/processor";
+import { ensureVisitor, handle, json, sameOrigin, visitorOf, withCookie } from "@/lib/server/http";
+import { runDetail } from "@/lib/server/detail";
+import { sendErrorReport } from "@/lib/server/errorReport";
+
+export const runtime = "nodejs";
+const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}$/;
+
+export async function GET(req: NextRequest) {
+  return handle(async (db) => {
+    const v = await visitorOf(db, req);
+    if (!v) return json({ runs: [] });
+    const rows = await db.select().from(schema.runs).where(eq(schema.runs.visitorId, v.id)).orderBy(desc(schema.runs.createdAt));
+    return json({ runs: rows.map((r) => ({ id: r.id, mode: r.mode, status: r.status, createdAt: r.createdAt, campaigns: Object.keys(r.products) })) });
+  });
+}
+
+/** Upload + validate. Creates a run record only when valid and every campaign has a product. Never sends creator email. */
+export async function POST(req: NextRequest) {
+  if (!sameOrigin(req)) return json({ error: "bad_origin" }, 403);
+  return handle(async (db) => {
+    const lim = limits();
+    const form = await req.formData().catch(() => null);
+    const file = form?.get("file");
+    const fallbackEmail = String(form?.get("fallbackEmail") ?? "").trim();
+    const mode = form?.get("mode") === "live" ? "live" : "simulation";
+    if (!(file instanceof File)) return json({ error: "missing_file", message: "Choose an .xlsx workbook." }, 400);
+    if (!EMAIL.test(fallbackEmail)) return json({ error: "bad_email", message: "Enter a valid uploader email for reports." }, 400);
+    if (file.size > lim.maxUploadBytes) return json({ error: "too_large", message: `File exceeds ${lim.maxUploadBytes} bytes.` }, 413);
+    if (!/\.xlsx$/i.test(file.name)) return json({ error: "bad_type", message: "Only .xlsx workbooks are accepted." }, 415);
+
+    let raw;
+    try { raw = await parseWorkbook(Buffer.from(await file.arrayBuffer())); }
+    catch { return json({ error: "unreadable", message: "The file could not be read as an .xlsx workbook." }, 422); }
+
+    const v = validateWorkbook(raw, { live: mode === "live", maxInvitations: lim.maxInvitations });
+    if (!v.ok) {
+      const notification = mode === "live" ? await sendErrorReport(db, fallbackEmail, v.errors) : "skipped_simulation";
+      // Source cells for the affected rows so the UI can jump from an error to the record.
+      const context: Record<string, string[]> = {};
+      for (const [sheet, rows] of [["Creators", raw.creators], ["Invitations", raw.invitations]] as const) {
+        for (const r of rows ?? []) {
+          const n = r.__row.value as number;
+          if (v.errors.some((e) => e.sheet === sheet && e.row === n))
+            context[`${sheet}:${n}`] = Object.entries(r).filter(([k]) => k !== "__row").map(([, c]) => String(c.value ?? ""));
+        }
+      }
+      return json({ error: "invalid_workbook", errors: v.errors, warnings: v.warnings, notification, context }, 422);
+    }
+    const campaigns = [...new Set(v.invitations.map((i) => i.campaign))];
+    let products: Record<string, string> = {};
+    try { products = JSON.parse(String(form?.get("products") ?? "{}")); } catch { /* treated as missing */ }
+    const missing = campaigns.filter((c) => !String(products[c] ?? "").trim());
+    if (missing.length) return json({ status: "needs_products", campaigns, missing, warnings: v.warnings });
+
+    const clean = Object.fromEntries(campaigns.map((c) => [c, String(products[c]).trim().slice(0, 120)]));
+    const { visitor, cookie } = await ensureVisitor(db, req);
+    const run = await createRun(db, { visitorId: visitor.id, mode, fallbackEmail, products: clean, v });
+    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, detail: await runDetail(db, run.id) }, 201), cookie);
+  });
+}

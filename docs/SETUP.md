@@ -1,0 +1,48 @@
+# Glowleaf setup
+
+Credential-independent work (engine, workbook validation, simulation, UI) runs with no keys. Live outreach stays disabled until every integration below is ready.
+
+## Variables
+
+| Variable | Source | Vercel env | Required |
+|---|---|---|---|
+| `APP_URL` | Deployed URL, or `http://localhost:3000` locally | Production, Preview | Yes |
+| `DATABASE_URL` | Neon console, pooled connection string | All | Yes |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Google AI Studio | Production | Live only |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Existing Google Cloud OAuth client | Production | Live only |
+| `GOOGLE_REDIRECT_URI` | `<APP_URL>/api/owner/gmail/callback` | Production | Live only |
+| `GMAIL_EXPECTED_SENDER_EMAIL` | The mailbox that must be connected | Production | Live only |
+| `TOKEN_ENCRYPTION_KEY` | `openssl rand -base64 32` | Production | Live only |
+| `SESSION_SECRET` | `openssl rand -base64 32` | All | Yes |
+| `OWNER_SETUP_SECRET` | Any long random string | Production | Live only |
+| `WATCHDOG_SECRET` | Any long random string; also a GitHub Actions secret | Production | Yes for health checks |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget | Production | Live only |
+| `MAX_*` limits | Defaults in `.env.example` | Optional | No |
+
+Only the Turnstile site key is public. Never prefix server credentials with `NEXT_PUBLIC_`.
+
+## Gmail OAuth (existing client)
+
+1. Add `<APP_URL>/api/owner/gmail/callback` (and the localhost equivalent) to the client's authorized redirect URIs.
+2. Scopes requested: `gmail.send` and `gmail.readonly` only. No delete or modify scopes.
+3. If the consent screen is in Testing mode, add the sender mailbox as a test user. Refresh tokens expire after 7 days in Testing mode, so publish the app or expect reconnect prompts.
+4. Connect from the owner setup page using `OWNER_SETUP_SECRET`. The connected address must equal `GMAIL_EXPECTED_SENDER_EMAIL`.
+
+## Local
+
+```powershell
+npm install
+npx drizzle-kit migrate   # needs DATABASE_URL in .env.local
+npm run dev
+```
+
+## Integration readiness
+
+| Integration | State |
+|---|---|
+| Database schema and migration | Generated (`drizzle/0000_init.sql`), not yet applied |
+| Gmail | Pending: no credentials supplied, not connected |
+| Gemini | Pending: no key supplied |
+| Turnstile | Pending: no keys supplied |
+| Vercel Workflow execution | Not yet implemented |
+| Deployment | Not yet done |

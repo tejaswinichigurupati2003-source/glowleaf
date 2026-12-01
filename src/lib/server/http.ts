@@ -1,0 +1,62 @@
+import { NextRequest, NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { getDb, schema, DatabaseNotConfigured, type DB } from "../db/client";
+import { sha256 } from "../security/crypto";
+
+const COOKIE = "gl_session";
+
+export const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+/** Mutations must come from this app's own origin. */
+export function sameOrigin(req: NextRequest): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try {
+    const o = new URL(origin).host;
+    const allowed = new Set([req.headers.get("host"), process.env.APP_URL ? new URL(process.env.APP_URL).host : null]);
+    return allowed.has(o);
+  } catch { return false; }
+}
+
+export const clientIpHash = (req: NextRequest) =>
+  sha256(`${(req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim()}|${process.env.SESSION_SECRET ?? "dev"}`);
+
+export async function visitorOf(db: DB, req: NextRequest) {
+  const secret = req.cookies.get(COOKIE)?.value;
+  if (!secret) return null;
+  return (await db.select().from(schema.visitors).where(eq(schema.visitors.secretHash, sha256(secret))).limit(1))[0] ?? null;
+}
+
+/** Server-issued capability cookie: a random secret, stored only as a hash. */
+export async function ensureVisitor(db: DB, req: NextRequest) {
+  const existing = await visitorOf(db, req);
+  if (existing) return { visitor: existing, cookie: null as string | null };
+  const secret = randomBytes(32).toString("base64url");
+  const [visitor] = await db.insert(schema.visitors).values({ secretHash: sha256(secret), ipHash: clientIpHash(req) }).returning();
+  return { visitor, cookie: secret };
+}
+
+export function withCookie(res: NextResponse, secret: string | null) {
+  if (secret) res.cookies.set(COOKIE, secret, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 30 });
+  return res;
+}
+
+/** Wraps a handler: DB availability, error shaping. */
+export async function handle(fn: (db: DB) => Promise<NextResponse>): Promise<NextResponse> {
+  try {
+    return await fn(await getDb());
+  } catch (e) {
+    if (e instanceof DatabaseNotConfigured) return json({ error: "database_not_configured", message: "The database is not configured." }, 503);
+    console.error("route error", (e as Error).message);
+    return json({ error: "internal", message: "Unexpected error. Please retry." }, 500);
+  }
+}
+
+/** Load a run only if it belongs to the requesting visitor (no predictable-ID access). */
+export async function ownedRun(db: DB, req: NextRequest, runId: string) {
+  const v = await visitorOf(db, req);
+  if (!v) return null;
+  const run = (await db.select().from(schema.runs).where(eq(schema.runs.id, runId)).limit(1))[0];
+  return run && run.visitorId === v.id ? { run, visitor: v } : null;
+}

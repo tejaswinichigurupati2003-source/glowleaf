@@ -1,0 +1,33 @@
+name: Glowleaf health check
+
+# Best effort: GitHub may delay or skip scheduled runs under load. Treat this as a
+# safety net, not a guarantee. Enable failure notifications under
+# Settings > Notifications > Actions ("Send notifications for failed workflows only")
+# and watch the repository (Watch > Custom > Actions) to be emailed when it fails.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Probe deployment and processing heartbeat
+        env:
+          HEALTH_URL: ${{ vars.GLOWLEAF_URL }}
+          WATCHDOG_SECRET: ${{ secrets.WATCHDOG_SECRET }}
+        run: |
+          if [ -z "$HEALTH_URL" ] || [ -z "$WATCHDOG_SECRET" ]; then
+            echo "::error::Set repository variable GLOWLEAF_URL and secret WATCHDOG_SECRET"
+            exit 1
+          fi
+          # 401/503/timeouts all fail the job. 503 also means a live run's heartbeat is stale
+          # (the endpoint starts the watchdog workflow to recover it).
+          curl --fail-with-body --silent --show-error --max-time 30 \
+            -X POST -H "Authorization: Bearer ${WATCHDOG_SECRET}" \
+            "${HEALTH_URL%/}/api/health/watchdog"

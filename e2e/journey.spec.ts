@@ -1,0 +1,130 @@
+import { expect, test, type Page } from "@playwright/test";
+import ExcelJS from "exceljs";
+
+async function workbook(opts: { badCreatorRef?: boolean } = {}) {
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet("Creators").addRows([
+    ["creator_id", "name", "email", "niche", "standard_fee", "max_fee"],
+    ["C001", "Riya Kapoor", "riya@creators.in", "Skincare", 10000, 14000],
+    ["C002", "Arjun Mehta", "arjun@creators.in", "Skincare", 8000, 9000],
+  ]);
+  wb.addWorksheet("Invitations").addRows([
+    ["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email"],
+    ["INV-001", "C001", "Glow Serum Launch", "1 Reel", "2030-12-15", "manager@brand.in"],
+    ["INV-002", opts.badCreatorRef ? "C999" : "C002", "Glow Serum Launch", "1 Reel", "2030-12-15", "manager@brand.in"],
+  ]);
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+async function upload(page: Page, buffer: Buffer) {
+  await page.goto("/");
+  await page.getByTestId("email").fill("owner@brand.in");
+  await page.getByTestId("file").setInputFiles({ name: "roster.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
+  await page.getByRole("button", { name: "Upload and validate" }).click();
+}
+
+test("upload → product → preview → simulation → evidence", async ({ page }) => {
+  await upload(page, await workbook());
+  await page.getByTestId("product").fill("Glow Serum");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+
+  const preview = page.getByTestId("preview");
+  await expect(preview).toBeVisible();
+  await expect(page.getByTestId("exposure")).toHaveText("₹23,000"); // ceiling of max fees, not a budget
+  await expect(preview).toContainText("No email has been sent");
+  await expect(page.getByTestId("run-status")).toHaveText("uploaded");
+
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  await expect(page.getByTestId("run-status")).toHaveText("running");
+  await expect(page.getByTestId("invitations").getByRole("row")).toHaveCount(3); // header + 2
+
+  // Open a creator with the keyboard and inspect the thread
+  await page.getByRole("button", { name: "Open INV-001" }).focus();
+  await page.keyboard.press("Enter");
+  const detail = page.getByTestId("detail");
+  await expect(detail).toContainText("Riya Kapoor");
+  await expect(detail).toContainText("[INV-001] Collaboration invitation");
+
+  await detail.getByRole("button", { name: "Accept offer" }).click();
+  await expect(detail.getByText("Confirmed", { exact: true }).first()).toBeVisible();
+  await expect(detail).toContainText("Interpreted: accept");
+  await expect(detail).toContainText("₹10,000");
+
+  // Counter filters the table; selection survives
+  await page.getByTestId("counter-CONFIRMED").click();
+  await expect(page.getByTestId("invitations").getByRole("row")).toHaveCount(2);
+  await expect(detail).toContainText("Riya Kapoor");
+  await page.getByTestId("counter-CONFIRMED").click();
+
+  // Silence path: one reminder at 60 minutes, NO_RESPONSE at 120
+  await page.getByRole("button", { name: "+60 min" }).click();
+  await page.getByRole("button", { name: "Open INV-002" }).click();
+  await expect(detail).toContainText("Reminder");
+  await page.getByRole("button", { name: "+60 min" }).click();
+  await expect(page.getByTestId("run-status")).toHaveText("completed");
+  await expect(page.getByTestId("counter-NO_RESPONSE")).toContainText("1");
+  await expect(page.getByTestId("counter-CONFIRMED")).toContainText("1");
+});
+
+test("invalid workbook shows errors, jumps to the row, and creates no run", async ({ page }) => {
+  await upload(page, await workbook({ badCreatorRef: true }));
+  const errors = page.getByTestId("validation-errors");
+  await expect(errors).toContainText("No creator emails were sent");
+  await expect(errors).toContainText("C999");
+  await errors.getByRole("button", { name: /not listed on the Creators sheet/ }).click();
+  await expect(page.locator("#err-row-Invitations-3")).toBeFocused();
+  await expect(page.getByTestId("preview")).toHaveCount(0);
+});
+
+test("live mode rejects placeholder addresses and live start is disabled when not configured", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "live", exact: true }).click();
+  await page.getByTestId("email").fill("owner@brand.in");
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet("Creators").addRows([["creator_id", "name", "email", "niche", "standard_fee", "max_fee"], ["C001", "R", "r@example.com", "x", 1000, 2000]]);
+  wb.addWorksheet("Invitations").addRows([["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email"], ["INV-001", "C001", "G", "x", "2030-01-01", "m@example.com"]]);
+  await page.getByTestId("file").setInputFiles({ name: "r.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from(await wb.xlsx.writeBuffer()) });
+  await page.getByRole("button", { name: "Upload and validate" }).click();
+  await expect(page.getByTestId("validation-errors")).toContainText("Placeholder address is unsuitable for live delivery");
+  await expect(page.getByText("Gmail setup pending")).toBeVisible();
+});
+
+test("narrow screens have no horizontal page scroll and controls are reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await upload(page, await workbook());
+  await page.getByTestId("product").fill("Glow Serum");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await expect(page.getByTestId("preview")).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  await expect(page.getByTestId("run-status")).toHaveText("running");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("keyboard: counters toggle with Enter and show a visible focus ring", async ({ page }) => {
+  await upload(page, await workbook());
+  await page.getByTestId("product").fill("Glow Serum");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  const c = page.getByTestId("counter-OPEN");
+  await page.getByRole("button", { name: "+60 min" }).focus();
+  await page.keyboard.press("Tab"); // real keyboard navigation, so :focus-visible applies
+  await expect(c).toBeFocused();
+  const outline = await c.evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline).not.toBe("none");
+  await page.keyboard.press("Enter");
+  await expect(c).toHaveAttribute("aria-pressed", "true");
+});
+
+test("another visitor cannot open someone else's run", async ({ page, browser }) => {
+  await upload(page, await workbook());
+  await page.getByTestId("product").fill("Glow Serum");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await expect(page.getByTestId("preview")).toBeVisible();
+  const id = await page.evaluate(async () => (await (await fetch("/api/runs")).json()).runs[0].id);
+  const other = await browser.newContext();
+  const res = await other.request.get(`${page.url()}api/runs/${id}`);
+  expect(res.status()).toBe(404);
+  await other.close();
+});
