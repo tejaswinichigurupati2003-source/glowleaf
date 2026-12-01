@@ -1,5 +1,9 @@
 # Glowleaf
 
+**Live app:** https://glowleaf-bay.vercel.app  ·  **Repo:** https://github.com/tejaswinichigurupati2003-source/glowleaf
+
+Try it in two clicks: open the live app, choose **Use sample workbook**, add any email, validate, then **Start simulation**. Simulation never sends email. A plain script can drive the same flow over HTTP (see *API for scripts* below).
+
 Creator collaboration operations. Upload a creator roster, negotiate fees within pre-approved limits, and see every creator confirmed or accounted for. Public, with no account wall.
 
 - Upload an `.xlsx`, review a preflight preview, then explicitly start a **Simulation** (isolated, never sends email) or **Live** run.
