@@ -66,7 +66,7 @@ test("upload → product → preview → simulation → evidence", async ({ page
   // Silence path: one reminder at 60 minutes, NO_RESPONSE at 120
   await page.getByRole("button", { name: "+60 min" }).click();
   await page.getByRole("button", { name: "Open INV-002" }).click();
-  await expect(detail).toContainText("Reminder");
+  await expect(detail).toContainText("gentle nudge"); // the reminder is a reply in the same thread
   await page.getByRole("button", { name: "+60 min" }).click();
   await expect(page.getByTestId("run-status")).toHaveText("completed");
   await expect(page.getByTestId("counter-NO_RESPONSE")).toContainText("1");
