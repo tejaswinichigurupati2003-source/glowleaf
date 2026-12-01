@@ -16,7 +16,7 @@ export async function runSummaries(db: DB, visitorId: string) {
     id: invitations.id, runId: invitations.runId, outcome: invitations.outcome, state: invitations.state,
     maxPaise: invitations.maxPaise, hasReplied: invitations.hasReplied,
   }).from(invitations).where(inArray(invitations.runId, runIds));
-  const out = await db.select({ runId: outbox.runId, status: outbox.status }).from(outbox).where(inArray(outbox.runId, runIds));
+  const out = await db.select({ runId: outbox.runId, status: outbox.status, purpose: outbox.purpose }).from(outbox).where(inArray(outbox.runId, runIds));
   const inbound = invs.length
     ? await db.select({ invitationId: messages.invitationId }).from(messages)
         .where(and(inArray(messages.invitationId, invs.map((i) => i.id)), eq(messages.direction, "inbound")))
@@ -38,7 +38,7 @@ export async function runSummaries(db: DB, visitorId: string) {
       campaigns: Object.keys(r.products), products: Object.values(r.products),
       total: mine.length, counts, confirmedPaise, maxExposurePaise: mine.reduce((a, i) => a + i.maxPaise, 0),
       replied: mine.filter((i) => i.hasReplied).length,
-      emailsSent: out.filter((o) => o.runId === r.id && o.status === "sent").length,
+      emailsSent: out.filter((o) => o.runId === r.id && o.purpose === "creator" && o.status === "sent").length, // creator-facing mail only
       repliesReceived: inbound.filter((m) => runOf.get(m.invitationId) === r.id).length,
       needsAttention: open.filter((f) => f.runId === r.id).length,
     };
