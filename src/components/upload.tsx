@@ -38,6 +38,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
   async function submit() {
     setMessage(null); setInvalid(null);
     if (!file) return setMessage("Choose an .xlsx workbook.");
+    if (file.size > 4 * 1024 * 1024) return setMessage("This file is larger than the 4 MB upload limit. Remove unused rows or images and try again.");
     const form = new FormData();
     form.set("file", file); form.set("fallbackEmail", email); form.set("mode", mode); form.set("products", JSON.stringify(products));
     try {

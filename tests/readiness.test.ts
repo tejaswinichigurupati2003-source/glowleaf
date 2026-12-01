@@ -12,6 +12,6 @@ describe("readiness", () => {
     expect(liveBlockers({}).length).toBe(6);
   });
   it("falls back to default limits on invalid values", () => {
-    expect(limits({ MAX_UPLOAD_BYTES: "abc", MAX_INVITATIONS_PER_UPLOAD: "10" })).toMatchObject({ maxUploadBytes: 5242880, maxInvitations: 10 });
+    expect(limits({ MAX_UPLOAD_BYTES: "abc", MAX_INVITATIONS_PER_UPLOAD: "10" })).toMatchObject({ maxUploadBytes: 4194304, maxInvitations: 10 });
   });
 });

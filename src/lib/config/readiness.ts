@@ -31,7 +31,8 @@ const int = (v: string | undefined, d: number) => {
 
 export function limits(env: Record<string, string | undefined> = process.env) {
   return {
-    maxUploadBytes: int(env.MAX_UPLOAD_BYTES, 5_242_880),
+    // Vercel rejects request bodies over ~4.5 MB before our code runs, so 4 MiB is the largest limit we can enforce with a clear message.
+    maxUploadBytes: int(env.MAX_UPLOAD_BYTES, 4_194_304),
     maxInvitations: int(env.MAX_INVITATIONS_PER_UPLOAD, 15),
     liveStartsPerHour: int(env.MAX_LIVE_STARTS_PER_HOUR, 2),
     creatorEmailsPerDay: int(env.MAX_CREATOR_EMAILS_PER_DAY, 100),
