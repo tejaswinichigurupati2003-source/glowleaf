@@ -20,6 +20,14 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   const [owner, setOwner] = useState(false);
   const [openView, setOpenView] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
+  const [jumpToUpload, setJumpToUpload] = useState(0);
+
+  // "+ New upload": land on the home view, scroll the upload form into view and focus its file field.
+  useEffect(() => {
+    if (!jumpToUpload) return;
+    document.getElementById("new-upload")?.scrollIntoView({ block: "start" });
+    document.querySelector<HTMLInputElement>("#new-upload [data-testid=file]")?.focus({ preventScroll: true });
+  }, [jumpToUpload]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [mode, setMode] = useState<"simulation" | "live">("simulation");
@@ -108,7 +116,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
         <nav aria-label="Campaigns" className="card h-fit">
           <div className="border-b border-line bg-section px-3 py-2 font-semibold">Campaign runs</div>
           <ul>
-            <li><button className={`w-full px-3 py-2 text-left hover:bg-section ${!activeId ? "font-semibold text-accent" : ""}`} onClick={() => { setActiveId(null); setDetail(null); }}>+ New upload</button></li>
+            <li><button className={`w-full px-3 py-2 text-left hover:bg-section ${!activeId ? "font-semibold text-accent" : ""}`} onClick={() => { setActiveId(null); setDetail(null); setJumpToUpload((n) => n + 1); }}>+ New upload</button></li>
             {runs === null && <li className="px-3 py-2 text-muted">Loading…</li>}
             {runs?.length === 0 && <li className="px-3 py-2 text-muted">No runs yet. Upload a workbook to begin, or open a device link from your other browser. Are you the owner? Use Owner view in the header to see every campaign.</li>}
             {runs?.map((r) => (

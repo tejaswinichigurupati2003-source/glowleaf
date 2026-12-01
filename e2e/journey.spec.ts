@@ -168,7 +168,12 @@ test("home shows every campaign's performance and opens a campaign from its card
   await page.getByTestId("detail").getByRole("button", { name: "Accept offer" }).click();
   await expect(page.getByTestId("counter-CONFIRMED")).toContainText("1");
 
-  await page.getByRole("button", { name: "+ New upload" }).click(); // back to the home overview
+  await page.getByRole("button", { name: "+ New upload" }).click(); // back to home, scrolled to the upload form with its file field focused
+  await expect(page.getByTestId("file")).toBeInViewport();
+  await expect(page.getByTestId("file")).toBeFocused();
+  await page.evaluate(() => window.scrollTo(0, 0)); // already on home, scrolled to the top: it must still take you to the form
+  await page.getByRole("button", { name: "+ New upload" }).click();
+  await expect(page.getByTestId("file")).toBeInViewport();
   const overview = page.getByTestId("overview");
   await expect(overview).toBeVisible();
   await expect(overview).toContainText("Campaign performance");
