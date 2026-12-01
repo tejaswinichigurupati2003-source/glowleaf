@@ -94,6 +94,13 @@ export function applyReply(i: InvView, facts: Facts, n: number): Step {
   return { state, intents, hasReplied: true };
 }
 
+/**
+ * One polite note when a creator writes again after their invitation was escalated. It agrees to nothing and
+ * reopens nothing. The fixed key (n = 0) caps it at one per invitation, which also prevents reply loops.
+ */
+export const escalationFollowUp = (i: InvView): Intent =>
+  creatorMail(i, "escalation_followup", "", "Thanks for following up. Your request is still with the team, and someone will come back to you directly. Nothing has been agreed or declined yet, and I don't want to promise anything on their behalf in the meantime.", 0);
+
 /** Timer evaluation at a given elapsed time. Reminder only for creators who never replied. */
 export function applyTimer(i: InvView, elapsedMin: number, n = 0): Step {
   const s = i.state;

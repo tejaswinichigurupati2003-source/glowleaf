@@ -156,3 +156,54 @@ describe("delivery failures", () => {
     expect((await invs(runId)).every((i) => i.outcome === null)).toBe(true);
   });
 });
+
+describe("repeat replies after an escalation", () => {
+  const toCreator = () => mb.sent.filter((s) => s.to === "c0@creators.in");
+
+  it("gets one polite note, never more, and nothing is agreed or reopened", async () => {
+    const runId = await setup(2); // a second creator stays silent, so the run stays open (a finished run stops polling)
+    await tickRun(db, runId, deps, at(0));
+    const thread = await threadOf(runId, "INV-001");
+    mb.reply(thread, "c0@creators.in", "₹12,000 works, provided it includes exclusivity.", at(5));
+    await tickRun(db, runId, deps, at(6));
+    expect((await invs(runId))[0].outcome).toBe("ESCALATED");
+    expect(toCreator()).toHaveLength(2); // the first email and the holding note
+
+    mb.reply(thread, "c0@creators.in", "Any update on this?", at(10));
+    await tickRun(db, runId, deps, at(11));
+    expect(toCreator()).toHaveLength(3);
+    expect(toCreator()[2].body).toContain("still with the team");
+    expect(toCreator()[2].body).toContain("Nothing has been agreed or declined yet");
+
+    mb.reply(thread, "c0@creators.in", "Hello?? Anyone there?", at(15)); // a second repeat must not trigger another note
+    await tickRun(db, runId, deps, at(16));
+    await tickRun(db, runId, deps, at(16)); // duplicate execution
+    expect(toCreator()).toHaveLength(3);
+    expect((await invs(runId))[0].outcome).toBe("ESCALATED"); // still escalated, never reopened
+  });
+
+  it("sends nothing when the creator asks to stop", async () => {
+    const runId = await setup(2); // a second creator stays silent, so the run stays open (a finished run stops polling)
+    await tickRun(db, runId, deps, at(0));
+    const thread = await threadOf(runId, "INV-001");
+    mb.reply(thread, "c0@creators.in", "₹12,000 works, provided it includes exclusivity.", at(5));
+    await tickRun(db, runId, deps, at(6));
+    const before = toCreator().length;
+    mb.reply(thread, "c0@creators.in", "Stop emailing me.", at(10));
+    await tickRun(db, runId, deps, at(11));
+    expect(toCreator()).toHaveLength(before);
+    expect((await db.select().from(schema.suppressions)).some((s) => s.email === "c0@creators.in")).toBe(true);
+  });
+
+  it("does not add notes after a confirmation or a decline", async () => {
+    const runId = await setup(2); // a second creator stays silent, so the run stays open (a finished run stops polling)
+    await tickRun(db, runId, deps, at(0));
+    const thread = await threadOf(runId, "INV-001");
+    mb.reply(thread, "c0@creators.in", "Yes, I accept ₹10,000 for the stated deliverables.", at(5));
+    await tickRun(db, runId, deps, at(6));
+    const before = toCreator().length; // initial + confirmation
+    mb.reply(thread, "c0@creators.in", "Great, thanks!", at(10));
+    await tickRun(db, runId, deps, at(11));
+    expect(toCreator()).toHaveLength(before);
+  });
+});
