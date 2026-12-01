@@ -1,16 +1,22 @@
 @import "tailwindcss";
 
+/* Warm editorial beauty palette: blush page, cream surfaces, plum ink, rose-copper accent. */
 :root {
-  --canvas: #ffffff;
-  --section: #f3f5f9;
-  --text: #111827;
-  --muted: #526078;
-  --border: #dce2ec;
-  --accent: #3155e7;
-  --accent-ink: #ffffff;
-  --ok: #0f766e;
-  --warn: #b45309;
-  --bad: #b91c1c;
+  --canvas: #fcfaf9;        /* cards, inputs, header */
+  --section: #f7f2f0;       /* page background, table headers */
+  --text: #2a1220;          /* plum ink */
+  --muted: #6b5563;         /* 5.8:1 on blush */
+  --border: #e3dcdb;        /* hairlines */
+  --border-strong: #cec5c6; /* inputs */
+  --accent: #5c2749;        /* plum: primary actions, links */
+  --accent-ink: #fcfaf9;
+  --copper: #c98a6b;        /* decorative accent */
+  --copper-ink: #9a5f43;    /* copper that is readable as text */
+  --copper-deep: #b4714f;   /* large display text, 3.5:1 on blush */
+  --blush: #f3e6e3;         /* selected rows, soft fills */
+  --ok: #2f6b58;
+  --warn: #a8661c;
+  --bad: #a63a3a;
 }
 
 @theme inline {
@@ -19,44 +25,61 @@
   --color-ink: var(--text);
   --color-muted: var(--muted);
   --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-accent-ink: var(--accent-ink);
   --color-accent: var(--accent);
+  --color-copper: var(--copper);
+  --color-copper-ink: var(--copper-ink);
+  --color-copper-deep: var(--copper-deep);
+  --color-blush: var(--blush);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
-  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-heading: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-jost), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
-html { background: var(--canvas); }
+html { background: var(--section); }
 body {
-  background: var(--canvas);
+  background: var(--section);
   color: var(--text);
-  font-family: var(--font-plex-sans), system-ui, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-family: var(--font-jost), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
-/* subtle grid accent used on section headers */
+h1, h2, h3 { letter-spacing: -0.015em; }
+h1 { letter-spacing: -0.03em; }
+
+/* soft warm wash for section headers (replaces the earlier grid texture) */
 .grid-accent {
-  background-image:
-    linear-gradient(var(--border) 1px, transparent 1px),
-    linear-gradient(90deg, var(--border) 1px, transparent 1px);
-  background-size: 16px 16px;
-  background-position: -1px -1px;
+  background:
+    radial-gradient(120% 160% at 100% 0%, #f1ddd5 0%, rgba(241, 221, 213, 0) 55%),
+    var(--section);
 }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
-.btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border); background: var(--canvas); color: var(--text); font-weight: 500; cursor: pointer; }
-.btn:hover:not(:disabled) { border-color: var(--accent); }
-.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 12px;
+  border: 1px solid var(--border-strong); background: var(--canvas); color: var(--text); font-weight: 500; cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, filter 0.15s;
+}
+.btn:hover:not(:disabled) { border-color: var(--accent); background: var(--blush); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.btn-primary:hover:not(:disabled) { filter: brightness(0.92); }
-.input { border: 1px solid var(--border); padding: 6px 10px; background: var(--canvas); width: 100%; }
+.btn-primary:hover:not(:disabled) { background: #4a1f3a; border-color: #4a1f3a; }
+.input { border: 1px solid var(--border-strong); border-radius: 12px; padding: 10px 14px; background: var(--canvas); width: 100%; color: var(--text); }
+.input::placeholder { color: #9a8b92; }
 .mono { font-family: var(--font-plex-mono), ui-monospace, monospace; }
-.card { border: 1px solid var(--border); background: var(--canvas); }
+.card { border: 1px solid var(--border); border-radius: 16px; background: var(--canvas); overflow: hidden; }
+
+/* Cormorant defaults to old-style numerals, which read oddly in stats; use lining figures. */
+h1, h2, h3, dt { font-variant-numeric: lining-nums; }
+/* Message bodies and previews are prose, not code. Explicit .mono blocks keep monospace. */
+pre:not(.mono) { font-family: var(--font-jost), system-ui, sans-serif; }

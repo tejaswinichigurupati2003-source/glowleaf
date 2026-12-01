@@ -67,7 +67,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
     <section aria-labelledby="upload-h" className="space-y-4">
       <div className="card">
         <div className="grid-accent border-b border-line px-4 py-3">
-          <h2 id="upload-h" className="font-[family-name:var(--font-heading)] text-lg font-semibold">New campaign upload</h2>
+          <h2 id="upload-h" className="font-[family-name:var(--font-heading)] text-2xl font-semibold">New campaign upload</h2>
           <p className="text-muted">Uploading validates and previews only. Nothing is sent until you start the run.</p>
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-2">
@@ -128,7 +128,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
                   const [sheet, row] = k.split(":");
                   const id = `err-row-${sheet}-${row}`;
                   return (
-                    <tr key={k} id={id} tabIndex={-1} className={`border-t border-line ${active === id ? "bg-[#e8edff]" : ""}`}>
+                    <tr key={k} id={id} tabIndex={-1} className={`border-t border-line ${active === id ? "bg-blush" : ""}`}>
                       <td className="mono px-3 py-2 text-muted">{sheet} · row {row}</td>
                       {cells.map((c, i) => <td key={i} className="mono px-3 py-2">{c || <span className="text-bad">empty</span>}</td>)}
                     </tr>

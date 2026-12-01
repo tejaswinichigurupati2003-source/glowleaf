@@ -57,15 +57,15 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
 
   return (
     <div className="min-h-screen bg-section">
-      <header className="border-b border-line bg-canvas">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 px-4 py-2.5">
-          <div className="flex items-center gap-2 text-accent"><Pixel name="leaf" size={20} />
-            <span className="font-[family-name:var(--font-heading)] text-lg font-bold text-ink">Glowleaf</span>
-            <span className="mono hidden text-[11px] uppercase text-muted sm:inline">Creator operations</span></div>
-          <div role="group" aria-label="Mode for new uploads" className="ml-auto flex border border-line">
+      <header className="sticky top-0 z-10 border-b border-line bg-canvas/90 backdrop-blur">
+        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3">
+          <div className="flex items-center gap-2.5 text-copper"><Pixel name="leaf" size={22} />
+            <span className="font-[family-name:var(--font-heading)] text-3xl font-semibold leading-none tracking-tight text-ink">glowleaf<span className="text-copper">.</span></span>
+            <span className="mono hidden text-[11px] uppercase tracking-wider text-muted sm:inline">Creator operations</span></div>
+          <div role="group" aria-label="Mode for new uploads" className="ml-auto flex overflow-hidden rounded-full border border-line-strong bg-canvas p-0.5">
             {(["simulation", "live"] as const).map((m) => (
               <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
-                className={`mono px-3 py-1.5 text-[11px] uppercase ${mode === m ? "bg-accent text-white" : "bg-canvas text-muted hover:text-ink"}`}>{m}</button>
+                className={`mono rounded-full px-4 py-1.5 text-[11px] uppercase tracking-wide ${mode === m ? "bg-accent text-accent-ink" : "bg-transparent text-muted hover:text-ink"}`}>{m}</button>
             ))}
           </div>
           <SiteHealth site={site} />
@@ -81,7 +81,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
             {runs?.length === 0 && <li className="px-3 py-2 text-muted">No runs yet. Upload a workbook to begin.</li>}
             {runs?.map((r) => (
               <li key={r.id} className="border-t border-line">
-                <button aria-current={activeId === r.id} className={`w-full px-3 py-2 text-left hover:bg-section ${activeId === r.id ? "bg-[#e8edff]" : ""}`} onClick={() => setActiveId(r.id)}>
+                <button aria-current={activeId === r.id} className={`w-full px-3 py-2 text-left hover:bg-section ${activeId === r.id ? "bg-blush" : ""}`} onClick={() => setActiveId(r.id)}>
                   <div className="truncate font-medium">{r.campaigns.join(", ") || "Campaign"}</div>
                   <div className="mono text-[11px] uppercase text-muted">{r.mode} · {r.status.replace("_", " ")}</div>
                 </button>
@@ -122,10 +122,10 @@ function SiteHealth({ site }: { site: SiteStatus | null }) {
   const bad = site && site.gmail !== "connected";
   return (
     <div className="flex items-center gap-2 text-[12px]" aria-label="Mailbox health">
-      <span className={`mono inline-flex items-center gap-1.5 border px-2 py-1 uppercase ${bad ? "border-warn text-warn" : "border-ok text-ok"}`}>
+      <span className={`mono inline-flex items-center gap-1.5 rounded-full border px-3 py-1 uppercase ${bad ? "border-warn text-warn" : "border-ok text-ok"}`}>
         <Pixel name="mail" size={11} />{gmail}
       </span>
-      {site && !site.liveEnabled && <span className="mono hidden border border-line px-2 py-1 uppercase text-muted md:inline">Live disabled</span>}
+      {site && !site.liveEnabled && <span className="mono hidden rounded-full border border-line px-3 py-1 uppercase text-muted md:inline">Live disabled</span>}
     </div>
   );
 }
@@ -182,9 +182,9 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
     <div className="space-y-4">
       <div className="card">
         <div className="grid-accent flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          <h2 className="font-[family-name:var(--font-heading)] text-lg font-semibold">{Object.keys(r.products).join(", ")}</h2>
-          <span className="mono border border-line bg-canvas px-2 py-0.5 text-[11px] uppercase">{r.mode}</span>
-          <span className="mono border border-line bg-canvas px-2 py-0.5 text-[11px] uppercase" data-testid="run-status">{r.status.replace("_", " ")}</span>
+          <h2 className="font-[family-name:var(--font-heading)] text-2xl font-semibold">{Object.keys(r.products).join(", ")}</h2>
+          <span className="mono rounded-full border border-line bg-canvas px-3 py-0.5 text-[11px] uppercase">{r.mode}</span>
+          <span className="mono rounded-full border border-line bg-canvas px-3 py-0.5 text-[11px] uppercase" data-testid="run-status">{r.status.replace("_", " ")}</span>
           {r.businessCompletedAt && <span className="mono text-[11px] uppercase text-ok">Business complete{r.reportingCompletedAt ? " · report sent" : " · report pending"}</span>}
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-3">
@@ -238,7 +238,7 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
           <div className="grid grid-cols-2 gap-2 md:grid-cols-5" role="group" aria-label="Filter by outcome">
             {(["OPEN", "CONFIRMED", "ESCALATED", "DECLINED", "NO_RESPONSE"] as const).map((k) => (
               <button key={k} aria-pressed={filter === k} data-testid={`counter-${k}`} onClick={() => toggle(k)}
-                className={`card flex items-center justify-between px-3 py-2 text-left hover:border-accent ${filter === k ? "border-accent bg-[#e8edff]" : ""}`}>
+                className={`card flex items-center justify-between px-3 py-2 text-left hover:border-accent ${filter === k ? "border-accent bg-blush" : ""}`}>
                 <span className="text-muted">{OUTCOME_LABEL(k)}</span>
                 <span className="mono text-xl font-medium">{d.counts[k]}</span>
               </button>
@@ -260,7 +260,7 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
                   <tbody>
                     {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted">No invitations match.</td></tr>}
                     {rows.map((i) => (
-                      <tr key={i.id} aria-selected={selected === i.id} className={`border-t border-line hover:bg-section ${selected === i.id ? "bg-[#e8edff]" : ""}`}>
+                      <tr key={i.id} aria-selected={selected === i.id} className={`border-t border-line hover:bg-section ${selected === i.id ? "bg-blush" : ""}`}>
                         <td className="mono px-3 py-2">
                           <button className="text-accent underline" onClick={() => setSelected(i.id)} aria-label={`Open ${i.inviteId}`}>{i.inviteId}</button>
                           {i.errors.length > 0 && <span className="ml-1 text-bad" title="Has errors"><Pixel name="alert" size={11} /></span>}
@@ -291,7 +291,7 @@ function Preview({ d, blocked, startNeedsToken, token, setToken, siteKey, onStar
   return (
     <section className="card" aria-labelledby="preview-h" data-testid="preview">
       <div className="grid-accent border-b border-line px-4 py-3">
-        <h3 id="preview-h" className="font-[family-name:var(--font-heading)] text-lg font-semibold">Preflight preview</h3>
+        <h3 id="preview-h" className="font-[family-name:var(--font-heading)] text-2xl font-semibold">Preflight preview</h3>
         <p className="text-muted">Review recipients and terms. No email has been sent. Maximum fee exposure is the ceiling of approved maximum fees, not an approved campaign budget.</p>
       </div>
       <div className="overflow-x-auto">
@@ -316,7 +316,7 @@ function Preview({ d, blocked, startNeedsToken, token, setToken, siteKey, onStar
         <div className="border-t border-line p-4">
           <div className="mono text-[11px] uppercase text-muted">Sample outreach · to {d.sampleOutreach.to}</div>
           <div className="mt-1 font-medium">{d.sampleOutreach.subject}</div>
-          <pre className="mt-1 whitespace-pre-wrap border border-line bg-section p-3 text-[13px]">{d.sampleOutreach.body}</pre>
+          <pre className="mt-1 whitespace-pre-wrap rounded-xl border border-line bg-section p-3 text-[13px]">{d.sampleOutreach.body}</pre>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
@@ -354,8 +354,8 @@ function AttentionQueue({ d, onRetry, onSelect }: { d: RunDetail; onRetry: (path
   return (
     <section className="card" aria-labelledby="attn-h" data-testid="attention">
       <div className="flex items-center gap-2 border-b border-line bg-section px-3 py-2">
-        <Pixel name="alert" size={14} className={d.failures.length ? "text-warn" : "text-muted"} />
-        <h3 id="attn-h" className="font-[family-name:var(--font-heading)] font-semibold">Needs attention</h3>
+        <Pixel name="alert" size={19} className={d.failures.length ? "text-warn" : "text-muted"} />
+        <h3 id="attn-h" className="font-[family-name:var(--font-heading)] text-xl font-semibold">Needs attention</h3>
         <span className="mono ml-auto text-[11px] uppercase text-muted">{d.failures.length} open</span>
       </div>
       {d.failures.length === 0 && <p className="px-3 py-3 text-muted">Nothing needs attention. Failures stay here until resolved.</p>}
@@ -367,7 +367,7 @@ function AttentionQueue({ d, onRetry, onSelect }: { d: RunDetail; onRetry: (path
           return (
             <li key={f.id} className="border-t border-line px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`mono border px-1.5 py-0.5 text-[11px] uppercase ${f.blocking ? "border-bad text-bad" : "border-warn text-warn"}`}>{f.blocking ? "Blocking" : "Delayed"}</span>
+                <span className={`mono rounded-full border px-2.5 py-0.5 text-[11px] uppercase ${f.blocking ? "border-bad text-bad" : "border-warn text-warn"}`}>{f.blocking ? "Blocking" : "Delayed"}</span>
                 <span className="font-medium">{f.explanation}</span>
               </div>
               <div className="mt-1 text-muted">Next: {f.nextAction}</div>
@@ -402,7 +402,7 @@ function DetailPanel({ inv, d, onSimReply }: { inv: InvRow | null; d: RunDetail;
     <aside className="card min-w-0" aria-label="Invitation detail" data-testid="detail">
       <div className="grid-accent border-b border-line px-4 py-3">
         <div className="mono text-[11px] uppercase text-muted">{inv.inviteId}</div>
-        <h3 className="font-[family-name:var(--font-heading)] text-lg font-semibold">{inv.creatorName}</h3>
+        <h3 className="font-[family-name:var(--font-heading)] text-2xl font-semibold">{inv.creatorName}</h3>
         <OutcomeBadge outcome={inv.outcome} />
       </div>
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 p-4">
@@ -432,7 +432,7 @@ function DetailPanel({ inv, d, onSimReply }: { inv: InvRow | null; d: RunDetail;
           {inv.messages.map((m) => {
             const dec = m.decision as { facts?: { intent: string; evidence: string }; action?: string[]; outcome?: string; late?: boolean } | null;
             return (
-              <li key={m.id} className={`border p-2 ${m.direction === "inbound" ? "border-accent" : "border-line bg-section"}`}>
+              <li key={m.id} className={`rounded-xl border p-3 ${m.direction === "inbound" ? "border-accent" : "border-line bg-section"}`}>
                 <div className="mono flex justify-between text-[11px] uppercase text-muted"><span>{m.direction === "inbound" ? "Creator" : "Glowleaf"} · {m.kind}</span><span>{new Date(m.at).toLocaleTimeString()}</span></div>
                 <div className="font-medium">{m.subject}</div>
                 <pre className="whitespace-pre-wrap text-[13px]">{m.body}</pre>

@@ -20,13 +20,14 @@ export function Hero() {
   return (
     <section className="card" aria-labelledby="hero-h">
       <div className="grid-accent border-b border-line px-5 py-6 sm:px-8 sm:py-8">
-        <div className="mono mb-3 inline-flex items-center gap-2 border border-line bg-canvas px-2 py-1 text-[11px] uppercase text-accent">
-          <Pixel name="leaf" size={12} /> Creator collaboration operations
+        <div className="mono mb-4 inline-flex items-center gap-2.5 rounded-full border border-line bg-canvas py-1 pl-1.5 pr-3.5 text-[11px] uppercase tracking-wide text-muted">
+          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-blush"><span className="h-1.5 w-1.5 rounded-full bg-copper" /></span>
+          Creator collaboration operations
         </div>
-        <h1 id="hero-h" className="max-w-3xl font-[family-name:var(--font-heading)] text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-          Lock every creator deal in two hours, not nine days.
+        <h1 id="hero-h" className="max-w-3xl font-[family-name:var(--font-heading)] text-5xl font-semibold leading-[1.02] sm:text-6xl">
+          Lock every creator deal in <span className="text-copper-deep">two hours</span>, not nine days.
         </h1>
-        <p className="mt-3 max-w-2xl text-base text-muted">
+        <p className="mt-4 max-w-2xl text-lg text-muted">
           Upload your roster. Glowleaf negotiates fees within the limits you approved, escalates what needs a human, and reports back once with every creator accounted for.
         </p>
       </div>
@@ -37,7 +38,7 @@ export function Hero() {
           ["0", "Fees agreed above an approved maximum"],
         ].map(([n, label]) => (
           <div key={n} className="flex items-baseline gap-3 px-5 py-3 sm:px-8">
-            <dt className="mono whitespace-nowrap text-2xl font-medium text-accent">{n}</dt>
+            <dt className="whitespace-nowrap font-[family-name:var(--font-heading)] text-4xl font-semibold text-copper-ink">{n}</dt>
             <dd className="text-muted">{label}</dd>
           </div>
         ))}
@@ -50,19 +51,19 @@ export function HowItWorks() {
   return (
     <section aria-labelledby="how-h" className="card">
       <div className="border-b border-line bg-section px-4 py-2.5">
-        <h2 id="how-h" className="font-[family-name:var(--font-heading)] font-semibold">How it works</h2>
+        <h2 id="how-h" className="font-[family-name:var(--font-heading)] text-xl font-semibold">How it works</h2>
       </div>
       <ol className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s, i) => (
           <li key={s.title} className="bg-canvas p-4">
             <div className="mb-2 flex items-center gap-2">
-              <span className="mono flex h-6 w-6 items-center justify-center border border-line text-[11px] text-muted">{i + 1}</span>
-              <Pixel name={s.icon} size={16} className="text-accent" />
-              <span className="font-[family-name:var(--font-heading)] font-semibold">{s.title}</span>
+              <span className="mono text-[12px] font-medium text-copper-ink">0{i + 1}</span>
+              <Pixel name={s.icon} size={19} className="text-accent" />
+              <span className="font-[family-name:var(--font-heading)] text-xl font-semibold">{s.title}</span>
             </div>
             <p className="text-muted">{s.text}</p>
             <div className="mt-3 flex gap-[2px]" aria-hidden="true">
-              {STEPS.map((_, j) => <span key={j} className={`h-1 flex-1 ${j <= i ? "bg-accent" : "bg-line"}`} />)}
+              {STEPS.map((_, j) => <span key={j} className={`h-1 flex-1 rounded-full ${j <= i ? "bg-copper" : "bg-line"}`} />)}
             </div>
           </li>
         ))}
@@ -75,14 +76,14 @@ export function Guardrails() {
   return (
     <section aria-labelledby="guard-h" className="card">
       <div className="border-b border-line bg-section px-4 py-2.5">
-        <h2 id="guard-h" className="font-[family-name:var(--font-heading)] font-semibold">Built-in guardrails</h2>
+        <h2 id="guard-h" className="font-[family-name:var(--font-heading)] text-xl font-semibold">Built-in guardrails</h2>
       </div>
       <ul className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
         {GUARDRAILS.map((g) => (
           <li key={g.title} className="bg-canvas p-4">
             <div className="mb-1 flex items-center gap-2">
-              <Pixel name={g.icon} size={14} className="text-accent" />
-              <h3 className="font-[family-name:var(--font-heading)] font-semibold">{g.title}</h3>
+              <Pixel name={g.icon} size={19} className="text-accent" />
+              <h3 className="font-[family-name:var(--font-heading)] text-xl font-semibold">{g.title}</h3>
             </div>
             <p className="text-muted">{g.text}</p>
           </li>
@@ -101,14 +102,14 @@ export function FormatGuide() {
   return (
     <aside className="card h-fit" aria-labelledby="fmt-h">
       <div className="border-b border-line bg-section px-4 py-2.5">
-        <h2 id="fmt-h" className="font-[family-name:var(--font-heading)] font-semibold">Workbook format</h2>
+        <h2 id="fmt-h" className="font-[family-name:var(--font-heading)] text-xl font-semibold">Workbook format</h2>
       </div>
       <div className="space-y-4 p-4">
         {SHEETS.map((s) => (
           <div key={s.name}>
             <div className="mono mb-1.5 text-[11px] uppercase text-muted">Sheet · {s.name}</div>
             <div className="flex flex-wrap gap-1.5">
-              {s.cols.map((c) => <span key={c} className="mono border border-line bg-section px-1.5 py-0.5 text-[12px]">{c}</span>)}
+              {s.cols.map((c) => <span key={c} className="mono rounded-md border border-line bg-section px-2 py-0.5 text-[12px]">{c}</span>)}
             </div>
           </div>
         ))}
@@ -119,7 +120,7 @@ export function FormatGuide() {
         </ul>
         <div className="border-t border-line pt-3">
           <div className="mono mb-1.5 text-[11px] uppercase text-muted">The report your manager receives</div>
-          <pre className="mono border border-line bg-section p-2.5 text-[12px] leading-relaxed">{`INV-001 | CONFIRMED | 12000
+          <pre className="mono rounded-xl border border-line bg-section p-3 text-[12px] leading-relaxed">{`INV-001 | CONFIRMED | 12000
 INV-002 | DECLINED | -
 INV-003 | NO_RESPONSE | -
 INV-004 | ESCALATED | -`}</pre>

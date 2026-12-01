@@ -23,7 +23,7 @@ export default async function Owner({ searchParams }: { searchParams: Promise<{ 
   try { gmail = (await gmailStatus(await getDb())).state; } catch { gmail = "database unavailable"; }
   return (
     <main className="mx-auto max-w-xl space-y-4 p-6">
-      <h1 className="font-[family-name:var(--font-heading)] text-2xl font-semibold">Owner setup</h1>
+      <h1 className="font-[family-name:var(--font-heading)] text-4xl font-semibold">Owner setup</h1>
       {sp.connected && <p role="status" className="card border-l-4 border-ok px-3 py-2">Gmail connected.</p>}
       {sp.error && <p role="alert" className="card border-l-4 border-bad px-3 py-2">{ERRORS[sp.error] ?? "Setup failed."}</p>}
       <section className="card">
