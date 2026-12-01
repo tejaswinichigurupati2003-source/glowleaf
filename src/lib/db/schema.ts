@@ -173,5 +173,7 @@ export const workspaceLinks = pgTable("workspace_links", {
   visitorId: text("visitor_id").notNull().references(() => visitors.id, { onDelete: "cascade" }),
   expiresAt: ts("expires_at").notNull(),
   usedAt: ts("used_at"),
+  /** True when the link was created from an unlocked Owner view, so the joining device is unlocked too. */
+  grantsOwner: boolean("grants_owner").notNull().default(false),
   createdAt: created(),
 }, (t) => [index("workspace_links_visitor_idx").on(t.visitorId)]);

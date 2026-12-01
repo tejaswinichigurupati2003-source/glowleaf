@@ -39,7 +39,7 @@ describe("device links (no accounts)", () => {
   it("expires after 15 minutes", async () => {
     const a = await visitor("exp-a");
     const now = new Date("2026-12-01T10:00:00Z");
-    const link = (await createWorkspaceLink(db, a.id, now))!;
+    const link = (await createWorkspaceLink(db, a.id, false, now))!;
     expect(link.expiresAt.getTime() - now.getTime()).toBe(LINK_TTL_MS);
     expect(await joinWorkspace(db, link.token, null, new Date(now.getTime() + LINK_TTL_MS + 1000))).toBeNull();
     expect(await joinWorkspace(db, link.token, null, new Date(now.getTime() + 60_000))).not.toBeNull(); // still valid inside the window
@@ -52,6 +52,14 @@ describe("device links (no accounts)", () => {
     const rows = await db.select().from(schema.workspaceLinks).where(eq(schema.workspaceLinks.visitorId, a.id));
     expect(rows.some((r) => r.tokenHash === link.token)).toBe(false);
     expect(rows[0].tokenHash).toBe(sha256(link.token));
+  });
+
+  it("carries owner rights only when the link was created from an unlocked Owner view", async () => {
+    const a = await visitor("own-a");
+    const plain = (await joinWorkspace(db, (await createWorkspaceLink(db, a.id))!.token, null))!;
+    const owner = (await joinWorkspace(db, (await createWorkspaceLink(db, a.id, true))!.token, null))!;
+    expect(plain.grantsOwner).toBe(false);
+    expect(owner.grantsOwner).toBe(true);
   });
 
   it("caps outstanding unused links", async () => {

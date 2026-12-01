@@ -22,6 +22,13 @@
       "when": 1796134918665,
       "tag": "0002_device_links",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796135447653,
+      "tag": "0003_owner_links",
+      "breakpoints": true
     }
   ]
 }

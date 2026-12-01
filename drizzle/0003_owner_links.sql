@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_links" ADD COLUMN "grants_owner" boolean DEFAULT false NOT NULL;

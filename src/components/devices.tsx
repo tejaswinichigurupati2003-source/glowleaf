@@ -79,3 +79,55 @@ export function JoinPanel({ token }: { token: string }) {
     </main>
   );
 }
+
+/** Header control for the Owner view: unlock once per device to see every campaign from every browser. */
+export function OwnerControl({ owner, onChange }: { owner: boolean; onChange: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [secret, setSecret] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  async function unlock() {
+    setError(null);
+    try {
+      await api("/api/owner/session", { method: "POST", body: { secret } });
+      setSecret(""); dialog.current?.close(); onChange();
+    } catch (e) { setError((e as ApiError).message); }
+  }
+  async function lock() { await api("/api/owner/session", { method: "DELETE" }).catch(() => undefined); onChange(); }
+
+  if (owner) {
+    return (
+      <div className="flex items-center gap-1.5" data-testid="owner-active">
+        <span className="mono inline-flex items-center gap-1.5 rounded-full border border-accent px-3 py-1 text-[11px] uppercase text-accent"><Pixel name="shield" size={12} />Owner view · all campaigns</span>
+        <ActionButton onAction={lock} pendingLabel="Locking…" className="text-[13px]">Lock</ActionButton>
+      </div>
+    );
+  }
+  return (
+    <>
+      <button type="button" className="btn text-[13px]" onClick={() => dialog.current?.showModal()} data-testid="owner-open">
+        <Pixel name="shield" size={15} /> Owner view
+      </button>
+      <dialog ref={dialog} aria-labelledby="owner-h" className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-line bg-canvas p-0 text-ink backdrop:bg-black/40">
+        <form onSubmit={(e) => { e.preventDefault(); void unlock(); }}>
+          <div className="grid-accent border-b border-line px-5 py-4">
+            <h2 id="owner-h" className="font-[family-name:var(--font-heading)] text-2xl font-semibold">Owner view</h2>
+            <p className="text-muted">See every campaign from every browser and device. Visitors only ever see their own.</p>
+          </div>
+          <div className="space-y-3 px-5 py-4">
+            {error && <Banner tone="bad" title={error} />}
+            <label className="block">
+              <span className="mono text-[11px] uppercase text-muted">Owner secret</span>
+              <input data-testid="owner-secret" type="password" autoComplete="off" className="input mt-1" value={secret} onChange={(e) => setSecret(e.target.value)} required />
+            </label>
+            <p className="text-[13px] text-muted">Unlock once per device. Once unlocked, use <span className="text-ink">Use on another device</span> to open the Owner view on a phone without typing the secret.</p>
+          </div>
+          <div className="flex gap-2 border-t border-line px-5 py-3">
+            <button className="btn btn-primary" type="submit" disabled={!secret}>Unlock</button>
+            <button className="btn ml-auto" type="button" onClick={() => dialog.current?.close()}>Cancel</button>
+          </div>
+        </form>
+      </dialog>
+    </>
+  );
+}

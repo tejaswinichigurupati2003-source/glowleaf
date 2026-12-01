@@ -5,6 +5,7 @@ import { createRun } from "@/lib/server/processor";
 import { ensureVisitor, handle, json, sameOrigin, visitorOf, withCookie } from "@/lib/server/http";
 import { runDetail } from "@/lib/server/detail";
 import { runSummaries } from "@/lib/server/summaries";
+import { isOwner } from "@/lib/server/owner";
 import { sendErrorReport } from "@/lib/server/errorReport";
 
 export const runtime = "nodejs";
@@ -12,9 +13,10 @@ const EMAIL = /^[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]{2,}$/;
 
 export async function GET(req: NextRequest) {
   return handle(async (db) => {
+    const owner = isOwner(req);
     const v = await visitorOf(db, req);
-    if (!v) return json({ runs: [] });
-    return json({ runs: await runSummaries(db, v.id) });
+    if (!v && !owner) return json({ runs: [], owner: false });
+    return json({ runs: await runSummaries(db, owner ? null : v!.id), owner });
   });
 }
 

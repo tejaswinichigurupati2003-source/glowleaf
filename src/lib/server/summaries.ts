@@ -7,8 +7,9 @@ const { runs, invitations, outbox, messages, failures } = schema;
 export type OutcomeKey = "CONFIRMED" | "ESCALATED" | "DECLINED" | "NO_RESPONSE" | "OPEN";
 
 /** One campaign run's performance, for the home overview. Only the requesting visitor's runs. */
-export async function runSummaries(db: DB, visitorId: string) {
-  const rows = await db.select().from(runs).where(eq(runs.visitorId, visitorId)).orderBy(desc(runs.createdAt));
+/** Pass a visitor id for one workspace, or null for the Owner view across every workspace. */
+export async function runSummaries(db: DB, visitorId: string | null) {
+  const rows = await db.select().from(runs).where(visitorId ? eq(runs.visitorId, visitorId) : undefined).orderBy(desc(runs.createdAt));
   if (!rows.length) return [];
   const runIds = rows.map((r) => r.id);
 

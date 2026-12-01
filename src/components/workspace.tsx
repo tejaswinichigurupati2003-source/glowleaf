@@ -5,7 +5,7 @@ import type { Failure, InvRow, RunDetail, RunSummary, SiteStatus } from "./types
 import { ActionButton, Banner, inr, OUTCOME_LABEL, OutcomeBadge, Pixel, Segments, type Outcome } from "./ui";
 import { MailActivity } from "./activity";
 import { FormatGuide, Guardrails, Hero, HowItWorks } from "./landing";
-import { DeviceLink } from "./devices";
+import { DeviceLink, OwnerControl } from "./devices";
 import { Overview } from "./overview";
 import { UploadPanel } from "./upload";
 
@@ -16,6 +16,7 @@ const ACTIVE = ["starting", "running", "finalizing"];
 export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   const [site, setSite] = useState<SiteStatus | null>(null);
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
+  const [owner, setOwner] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [mode, setMode] = useState<"simulation" | "live">("simulation");
@@ -23,7 +24,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadRuns = useCallback(async () => {
-    try { setRuns((await api<{ runs: RunSummary[] }>("/api/runs")).runs); }
+    try { const r = await api<{ runs: RunSummary[]; owner?: boolean }>("/api/runs"); setRuns(r.runs); setOwner(!!r.owner); }
     catch (e) { setLoadError((e as ApiError).message); setRuns([]); }
   }, []);
   const loadDetail = useCallback(async (id: string) => {
@@ -85,6 +86,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
                 className={`mono rounded-full px-4 py-1.5 text-[11px] uppercase tracking-wide ${mode === m ? "bg-accent text-accent-ink" : "bg-transparent text-muted hover:text-ink"}`}>{m}</button>
             ))}
           </div>
+          <OwnerControl owner={owner} onChange={() => { setActiveId(null); setDetail(null); loadRuns(); }} />
           <DeviceLink />
           <SiteHealth site={site} />
         </div>
@@ -96,7 +98,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
           <ul>
             <li><button className={`w-full px-3 py-2 text-left hover:bg-section ${!activeId ? "font-semibold text-accent" : ""}`} onClick={() => { setActiveId(null); setDetail(null); }}>+ New upload</button></li>
             {runs === null && <li className="px-3 py-2 text-muted">Loading…</li>}
-            {runs?.length === 0 && <li className="px-3 py-2 text-muted">No runs yet. Upload a workbook to begin, or open a device link from your other browser to bring your campaigns here.</li>}
+            {runs?.length === 0 && <li className="px-3 py-2 text-muted">No runs yet. Upload a workbook to begin, or open a device link from your other browser. Are you the owner? Use Owner view in the header to see every campaign.</li>}
             {runs?.map((r) => (
               <li key={r.id} className="border-t border-line">
                 <button aria-current={activeId === r.id} className={`w-full px-3 py-2 text-left hover:bg-section ${activeId === r.id ? "bg-blush" : ""}`} onClick={() => setActiveId(r.id)}>

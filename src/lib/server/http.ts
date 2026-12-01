@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { getDb, schema, DatabaseNotConfigured, type DB } from "../db/client";
 import { sha256 } from "../security/crypto";
+import { isOwner } from "./owner";
 import { visitorBySecret } from "./workspace";
 
 const COOKIE = "gl_session";
@@ -62,8 +63,13 @@ export async function handle(fn: (db: DB) => Promise<NextResponse>): Promise<Nex
 
 /** Load a run only if it belongs to the requesting visitor (no predictable-ID access). */
 export async function ownedRun(db: DB, req: NextRequest, runId: string) {
-  const v = await visitorOf(db, req);
-  if (!v) return null;
   const run = (await db.select().from(schema.runs).where(eq(schema.runs.id, runId)).limit(1))[0];
-  return run && run.visitorId === v.id ? { run, visitor: v } : null;
+  if (!run) return null;
+  // The Owner view can open any workspace's run; everyone else only their own.
+  if (isOwner(req)) {
+    const visitor = (await db.select().from(schema.visitors).where(eq(schema.visitors.id, run.visitorId)).limit(1))[0];
+    return visitor ? { run, visitor } : null;
+  }
+  const v = await visitorOf(db, req);
+  return v && run.visitorId === v.id ? { run, visitor: v } : null;
 }
