@@ -83,6 +83,7 @@ export function JoinPanel({ token }: { token: string }) {
 /** Header control for the Owner view: unlock once per device to see every campaign from every browser. */
 export function OwnerControl({ owner, onChange }: { owner: boolean; onChange: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [shown, setShown] = useState(false); // the dialog and its password field exist only while open
   const [secret, setSecret] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -90,7 +91,7 @@ export function OwnerControl({ owner, onChange }: { owner: boolean; onChange: ()
     setError(null);
     try {
       await api("/api/owner/session", { method: "POST", body: { secret } });
-      setSecret(""); dialog.current?.close(); onChange();
+      setSecret(""); setShown(false); onChange();
     } catch (e) { setError((e as ApiError).message); }
   }
   async function lock() { await api("/api/owner/session", { method: "DELETE" }).catch(() => undefined); onChange(); }
@@ -105,10 +106,10 @@ export function OwnerControl({ owner, onChange }: { owner: boolean; onChange: ()
   }
   return (
     <>
-      <button type="button" className="btn text-[13px]" onClick={() => dialog.current?.showModal()} data-testid="owner-open">
+      <button type="button" className="btn text-[13px]" onClick={() => setShown(true)} data-testid="owner-open">
         <Pixel name="shield" size={15} /> Owner view
       </button>
-      <dialog ref={dialog} aria-labelledby="owner-h" className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-line bg-canvas p-0 text-ink backdrop:bg-black/40">
+      {shown && <dialog ref={(el) => { dialog.current = el; if (el && !el.open) el.showModal(); }} onClose={() => setShown(false)} aria-labelledby="owner-h" className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-line bg-canvas p-0 text-ink backdrop:bg-black/40">
         <form onSubmit={(e) => { e.preventDefault(); void unlock(); }}>
           <div className="grid-accent border-b border-line px-5 py-4">
             <h2 id="owner-h" className="font-[family-name:var(--font-heading)] text-2xl font-semibold">Owner view</h2>
@@ -124,10 +125,10 @@ export function OwnerControl({ owner, onChange }: { owner: boolean; onChange: ()
           </div>
           <div className="flex gap-2 border-t border-line px-5 py-3">
             <button className="btn btn-primary" type="submit" disabled={!secret}>Unlock</button>
-            <button className="btn ml-auto" type="button" onClick={() => dialog.current?.close()}>Cancel</button>
+            <button className="btn ml-auto" type="button" onClick={() => setShown(false)}>Cancel</button>
           </div>
         </form>
-      </dialog>
+      </dialog>}
     </>
   );
 }
