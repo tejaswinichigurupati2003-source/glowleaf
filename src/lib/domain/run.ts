@@ -31,6 +31,8 @@ const terms = (i: InvView, fee?: number) =>
 
 export const subjects = {
   creator: (i: InvView, s: string) => `[${i.inviteId}] ${s}`,
+  /** One subject for the entire creator conversation, so every follow-up stays in the same thread. */
+  thread: (i: InvView) => `[${i.inviteId}] Collaboration invitation: ${i.campaign}`,
   escalation: (i: InvView) => `ESCALATION [${i.inviteId}]`,
   summary: "Creator outreach summary",
 };
@@ -38,14 +40,14 @@ export const subjects = {
 export function initialOutreach(i: InvView): Intent {
   return {
     purpose: "creator", kind: "initial", to: i.creatorEmail, key: `${i.inviteId}:initial`,
-    subject: subjects.creator(i, `Collaboration invitation: ${i.campaign}`),
+    subject: subjects.thread(i),
     body: `${hello(i)}I'm reaching out from Glowleaf, a skincare brand based in Mumbai. We're putting together creators for our ${i.campaign} campaign, and we'd love for you to be one of them.\n\nHere's what we have in mind:\n\n${terms(i, i.state.standardPaise)}\n\nIf this sounds good, just reply "yes" and we'll lock it in. If you'd like to talk about the fee or anything else, tell us what you have in mind and we'll do our best to make it work.\n\nAnd if it isn't for you, no worries at all. A quick note is plenty, and we won't follow up.${sign}`,
   };
 }
 
-const creatorMail = (i: InvView, kind: string, subject: string, text: string, n: number): Intent => ({
+const creatorMail = (i: InvView, kind: string, _unusedSubject: string, text: string, n: number): Intent => ({
   purpose: "creator", kind, to: i.creatorEmail, key: `${i.inviteId}:${kind}:${n}`,
-  subject: subjects.creator(i, subject), body: hello(i) + text + sign,
+  subject: subjects.thread(i), body: hello(i) + text + sign,
 });
 
 /** Match a reply to a tracked conversation by stored thread reference AND expected sender, never subject alone. */
@@ -83,7 +85,10 @@ export function applyReply(i: InvView, facts: Facts, n: number): Step {
         purpose: "escalation", kind: "escalation", to: i.managerEmail, key: `${i.inviteId}:escalation`,
         subject: subjects.escalation(i),
         body: `Hi,\n\nA creator's reply on ${i.inviteId} needs your decision. Automated replies on this invitation are paused, and nothing has been agreed or declined on this point.\n\n  Creator: ${i.creatorName}\n  Campaign: ${i.campaign} (${i.product})\n  Current offer: ${inr(i.state.offerPaise)}\n  Raised: ${action.reason.replace(/_/g, " ")}\n\nThey wrote: "${facts.evidence}"\n\nThe decision for you: ${action.question}\n\nWarm regards,\nGlowleaf`,
-      }); break;
+      });
+      // A clear, neutral note so the creator is never left in silence. It neither agrees nor refuses anything.
+      intents.push(creatorMail(i, "escalation_ack", "", "Thank you for the detail. That is something I need to check with the team before anything is confirmed, so I have passed it on and someone will come back to you directly. Nothing has been agreed or declined yet.", n));
+      break;
     default: break; // SUPPRESS and NONE send nothing
   }
   return { state, intents, hasReplied: true };

@@ -60,12 +60,12 @@ describe("run processor (PGlite, simulation adapters)", () => {
     const state = Object.fromEntries((await invs(runId)).map((i) => [i.inviteId, i.outcome]));
     expect(state).toMatchObject({ "INV-001": "CONFIRMED", "INV-002": "ESCALATED", "INV-004": "DECLINED" });
     expect(mb.sent.filter((s) => s.subject === "ESCALATION [INV-002]")).toHaveLength(1);
-    expect(mb.sent.some((s) => s.to === "c3@creators.in" && s.subject.includes("Thank"))).toBe(false); // no ack on opt-out
+    expect(mb.sent.filter((s) => s.to === "c3@creators.in")).toHaveLength(1); // only the initial mail: no ack on opt-out
 
     await tickRun(db, runId, deps, at(61));
     await tickRun(db, runId, deps, at(62));
-    expect(mb.sent.filter((s) => s.to === "c2@creators.in" && s.subject.includes("Reminder"))).toHaveLength(1);
-    expect(mb.sent.filter((s) => s.to === "c0@creators.in" && s.subject.includes("Reminder"))).toHaveLength(0);
+    expect(mb.sent.filter((s) => s.to === "c2@creators.in" && s.body.includes("gentle nudge"))).toHaveLength(1);
+    expect(mb.sent.filter((s) => s.to === "c0@creators.in" && s.body.includes("gentle nudge"))).toHaveLength(0);
 
     const r = await tickRun(db, runId, deps, at(121));
     expect(r.status).toBe("completed");

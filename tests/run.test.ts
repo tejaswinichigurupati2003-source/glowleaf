@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { initialState, FactsSchema, type Facts } from "../src/lib/domain/engine";
-import { applyReply, applyTimer, buildSummaries, matchesConversation, stripQuoted, type InvView } from "../src/lib/domain/run";
+import { applyReply, applyTimer, buildSummaries, initialOutreach, matchesConversation, stripQuoted, type InvView } from "../src/lib/domain/run";
 
 const inv = (p: Partial<InvView> = {}): InvView => ({
   inviteId: "INV-001", creatorName: "Riya Kapoor", creatorEmail: "riya@creators.in", managerEmail: "m@brand.in",
@@ -26,6 +26,21 @@ describe("run logic", () => {
     expect(r.intents[0].subject).toBe("ESCALATION [INV-001]");
     expect(r.intents[0].to).toBe("m@brand.in");
     expect(r.intents[0].body).toContain("The decision for you:");
+  });
+  it("keeps every follow-up in one thread by reusing the original subject", () => {
+    const first = initialOutreach(inv()).subject;
+    expect(first).toBe("[INV-001] Collaboration invitation: Glow");
+    const counter = applyReply(inv(), f({ intent: "state_rate", feeInr: 18000 }), 1).intents[0];
+    const reminder = applyTimer(inv(), 61).intents[0];
+    const decline = applyReply(inv(), f({ intent: "decline" }), 1).intents[0];
+    for (const m of [counter, reminder, decline]) expect(m.subject).toBe(first);
+  });
+  it("tells the creator clearly when a request goes to the manager, without agreeing or refusing", () => {
+    const r = applyReply(inv(), f({ intent: "accept", feeInr: 12000, evidence: "needs exclusivity", conditions: [{ type: "exclusivity", excerpt: "exclusivity" }] }), 1);
+    expect(r.intents.map((i) => i.kind)).toEqual(["escalation", "escalation_ack"]);
+    const ack = r.intents[1];
+    expect(ack.to).toBe("riya@creators.in");
+    expect(ack.body).toContain("Nothing has been agreed or declined yet");
   });
   it("sends no acknowledgement on opt-out", () => {
     expect(applyReply(inv(), f({ intent: "decline", optOut: true }), 1).intents).toHaveLength(0);

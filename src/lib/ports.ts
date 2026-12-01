@@ -10,6 +10,8 @@ export interface SendRequest {
   to: string; subject: string; body: string; threadId?: string | null; key: string;
   /** "creator" mail carries an unsubscribe header; internal mail (escalations, reports) does not. */
   kind?: "creator" | "internal";
+  /** Set by the mailbox adapter when replying inside a thread, so every client threads the message. */
+  inReplyTo?: string; references?: string;
 }
 export interface SendResult { messageId: string; threadId: string }
 export interface MailMessage {

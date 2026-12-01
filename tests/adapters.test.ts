@@ -82,6 +82,13 @@ describe("email rendering and headers", () => {
     expect(m).not.toContain("List-Unsubscribe");
     expect(m).not.toContain("X-Glowleaf-Key");
   });
+  it("threads replies with In-Reply-To and References and keeps the subject unchanged", () => {
+    const m = decode(buildRaw({ to: "r@x.in", subject: "[INV-001] Collaboration invitation: Glow", body, key: "k", kind: "creator", inReplyTo: "<abc@mail.gmail.com>", references: "<root@mail.gmail.com> <abc@mail.gmail.com>" }, "me@x.in"));
+    expect(m).toContain("In-Reply-To: <abc@mail.gmail.com>");
+    expect(m).toContain("References: <root@mail.gmail.com> <abc@mail.gmail.com>");
+    expect(m).toContain("Subject: =?UTF-8?B?");
+    expect(m).toMatch(/^X-Glowleaf-Ref: [0-9a-f]{16}$/m);
+  });
   it("sends internal mail as multipart with a branded HTML version", () => {
     const m = decode(buildRaw({ to: "m@x.in", subject: "s", body, key: "k", kind: "internal" }, "me@x.in"));
     expect(m).toContain("multipart/alternative; boundary=");
