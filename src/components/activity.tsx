@@ -41,11 +41,11 @@ export function MailActivity({ d, onSelect }: { d: RunDetail; onSelect: (id: str
         <span className="mono ml-auto text-[11px] uppercase text-muted">{sentCount} sent · {rows.filter((r) => r.dir === "In").length} received</span>
       </div>
 
-      <ul className="grid gap-px bg-line sm:grid-cols-2 xl:grid-cols-3" aria-label="Progress by person">
+      <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Progress by person">
         {d.invitations.map((i) => {
           const p = progress(i, d);
           return (
-            <li key={i.id} className="bg-canvas p-4">
+            <li key={i.id} className="rounded-xl border border-line bg-canvas p-4">
               <button className="w-full text-left" onClick={() => onSelect(i.id)} aria-label={`Progress for ${i.inviteId}, open details`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
