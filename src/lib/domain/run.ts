@@ -120,6 +120,6 @@ export function buildSummaries(rows: SummaryRow[]) {
   return [...groups.values()].map((g) => ({
     to: g[0].managerEmail, campaign: g[0].campaign, subject: subjects.summary,
     key: `summary:${g[0].campaign}:${g[0].managerEmail}`,
-    body: g.map((r) => `${r.inviteId} | ${r.outcome} | ${r.outcome === "CONFIRMED" && r.confirmedPaise ? r.confirmedPaise / 100 : "-"}`).join("\n"),
+    body: [...g].sort((x, y) => x.inviteId.localeCompare(y.inviteId, undefined, { numeric: true })).map((r) => `${r.inviteId} | ${r.outcome} | ${r.outcome === "CONFIRMED" && r.confirmedPaise ? r.confirmedPaise / 100 : "-"}`).join("\n"),
   }));
 }

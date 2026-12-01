@@ -65,6 +65,7 @@ h1 { letter-spacing: -0.03em; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
+@layer components {
 .btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 9px 18px; border-radius: 12px;
   border: 1px solid var(--border-strong); background: var(--canvas); color: var(--text); font-weight: 500; cursor: pointer;
@@ -78,6 +79,10 @@ h1 { letter-spacing: -0.03em; }
 .input::placeholder { color: #9a8b92; }
 .mono { font-family: var(--font-plex-mono), ui-monospace, monospace; }
 .card { border: 1px solid var(--border); border-radius: 16px; background: var(--canvas); overflow: hidden; }
+}
+
+/* Anything clickable should look clickable. */
+button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
 
 /* Cormorant defaults to old-style numerals, which read oddly in stats; use lining figures. */
 h1, h2, h3, dt { font-variant-numeric: lining-nums; }

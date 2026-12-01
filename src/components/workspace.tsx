@@ -170,7 +170,11 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
   const blockingFailures = d.failures.filter((f) => f.blocking);
   const startNeedsToken = live && r.status === "uploaded" && !!turnstileSiteKey;
 
-  const toggle = (f: Filter) => setFilter(filter === f ? null : f);
+  const toggle = (f: Filter) => {
+    setFilter(filter === f ? null : f);
+    // bring the filtered table into view so the effect of the click is visible
+    requestAnimationFrame(() => document.getElementById("invitations-section")?.scrollIntoView({ block: "nearest" }));
+  };
   const th = (key: SortKey, label: string) => (
     <th scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"} className="mono bg-section px-3 py-2 text-[11px] uppercase text-muted">
       <button className="uppercase hover:text-ink" onClick={() => setSort({ key, dir: sort.key === key ? (sort.dir === 1 ? -1 : 1) : 1 })}>
@@ -239,8 +243,8 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
           <div className="grid grid-cols-2 gap-2 md:grid-cols-5" role="group" aria-label="Filter by outcome">
             {(["OPEN", "CONFIRMED", "ESCALATED", "DECLINED", "NO_RESPONSE"] as const).map((k) => (
               <button key={k} aria-pressed={filter === k} data-testid={`counter-${k}`} onClick={() => toggle(k)}
-                className={`card flex items-center justify-between px-3 py-2 text-left hover:border-accent ${filter === k ? "border-accent bg-blush" : ""}`}>
-                <span className="text-muted">{OUTCOME_LABEL(k)}</span>
+                className={`card flex items-center justify-between px-3 py-2 text-left transition-colors ${filter === k ? "border-accent bg-accent text-accent-ink" : "hover:border-accent hover:bg-blush"}`}>
+                <span className={filter === k ? "font-medium" : "text-muted"}>{OUTCOME_LABEL(k)}</span>
                 <span className="mono text-xl font-medium">{d.counts[k]}</span>
               </button>
             ))}
@@ -250,7 +254,7 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
           <AttentionQueue d={d} onRetry={(path, body, label) => act(path, body, label)} onSelect={(id) => setSelected(id)} />
 
           <div className="grid gap-4 xl:grid-cols-[1fr_420px]">
-            <section className="card min-w-0" aria-label="Invitations">
+            <section id="invitations-section" className="card min-w-0" aria-label="Invitations">
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
                 <input aria-label="Search invitations" placeholder="Search creator, ID, campaign" className="input max-w-xs" value={q} onChange={(e) => setQ(e.target.value)} />
                 {filter && <button className="btn" onClick={() => setFilter(null)}>Clear filter: {OUTCOME_LABEL(filter)}</button>}
@@ -260,7 +264,7 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
                 <table className="w-full text-left" data-testid="invitations">
                   <thead className="sticky top-0"><tr>{th("inviteId", "Invite")}{th("creatorName", "Creator")}{th("offerPaise", "Offer")}{th("outcome", "Outcome")}{th("stage", "Stage")}</tr></thead>
                   <tbody>
-                    {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted">No invitations match.</td></tr>}
+                    {rows.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted">{filter ? `No ${OUTCOME_LABEL(filter).toLowerCase()} invitations in this run.` : "No invitations match."}</td></tr>}
                     {rows.map((i) => (
                       <tr key={i.id} aria-selected={selected === i.id} className={`border-t border-line hover:bg-section ${selected === i.id ? "bg-blush" : ""}`}>
                         <td className="mono px-3 py-2">

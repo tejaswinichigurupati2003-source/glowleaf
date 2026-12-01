@@ -57,9 +57,18 @@ test("upload → product → preview → simulation → evidence", async ({ page
   await expect(detail).toContainText("Interpreted: accept");
   await expect(detail).toContainText("₹10,000");
 
-  // Counter filters the table; selection survives
-  await page.getByTestId("counter-CONFIRMED").click();
+  // Counter filters the table; the selected state is visibly highlighted and the control looks clickable
+  const confirmed = page.getByTestId("counter-CONFIRMED");
+  expect(await confirmed.evaluate((el) => getComputedStyle(el).cursor)).toBe("pointer");
+  await confirmed.click();
+  await expect(confirmed).toHaveAttribute("aria-pressed", "true");
+  await expect(confirmed).toHaveCSS("background-color", "rgb(92, 39, 73)"); // plum fill when active (retries through the colour transition)
   await expect(page.getByTestId("invitations").getByRole("row")).toHaveCount(2);
+  await expect(page.getByTestId("invitations")).toContainText("INV-001");
+  await expect(page.getByTestId("invitations")).not.toContainText("INV-002");
+  await page.getByTestId("counter-DECLINED").click(); // a status with no matches explains itself
+  await expect(page.getByTestId("invitations")).toContainText("No declined invitations in this run.");
+  await page.getByTestId("counter-CONFIRMED").click();
   await expect(detail).toContainText("Riya Kapoor");
   await page.getByTestId("counter-CONFIRMED").click();
 

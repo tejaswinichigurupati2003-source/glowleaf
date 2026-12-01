@@ -56,8 +56,8 @@ describe("run logic", () => {
   });
   it("partitions summaries by campaign and manager in the specified line format", () => {
     const s = buildSummaries([
-      { inviteId: "INV-001", outcome: "CONFIRMED", confirmedPaise: 1200000, campaign: "A", managerEmail: "m@b.in" },
       { inviteId: "INV-002", outcome: "DECLINED", confirmedPaise: null, campaign: "A", managerEmail: "m@b.in" },
+      { inviteId: "INV-001", outcome: "CONFIRMED", confirmedPaise: 1200000, campaign: "A", managerEmail: "m@b.in" },
       { inviteId: "INV-003", outcome: "NO_RESPONSE", confirmedPaise: null, campaign: "B", managerEmail: "m@b.in" },
     ]);
     expect(s).toHaveLength(2);
