@@ -38,6 +38,13 @@ test("upload → product → preview → simulation → evidence", async ({ page
   await expect(page.getByTestId("run-status")).toHaveText("running");
   await expect(page.getByTestId("invitations").getByRole("row")).toHaveCount(3); // header + 2
 
+  // Mail activity shows each email and each person's progress
+  const mail = page.getByTestId("mail-activity");
+  await expect(mail).toContainText("Riya Kapoor");
+  await expect(mail).toContainText("Email sent, awaiting reply");
+  await expect(page.getByTestId("mail-log")).toContainText("[INV-001] Collaboration invitation");
+  await expect(page.getByTestId("mail-log").getByText("Sent", { exact: true }).first()).toBeVisible();
+
   // Open a creator with the keyboard and inspect the thread
   await page.getByRole("button", { name: "Open INV-001" }).focus();
   await page.keyboard.press("Enter");

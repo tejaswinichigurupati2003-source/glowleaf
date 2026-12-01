@@ -51,7 +51,8 @@ export async function runDetail(db: DB, runId: string) {
     sampleOutreach: sample && { to: sample.to, subject: sample.subject, body: sample.body },
     failures: fails.map((f) => ({ id: f.id, invitationId: f.invitationId, operation: f.operation, explanation: f.explanation, attempts: f.attempts,
       blocking: f.blocking, nextAction: f.nextAction, correlationId: f.correlationId, at: f.createdAt })),
-    outbox: out.map((o) => ({ id: o.id, purpose: o.purpose, to: o.toEmail, subject: o.subject, status: o.status, attempts: o.attempts, lastError: o.lastError })),
+    outbox: out.map((o) => ({ id: o.id, invitationId: o.invitationId, purpose: o.purpose, to: o.toEmail, subject: o.subject, status: o.status,
+      attempts: o.attempts, lastError: o.lastError, at: o.sentAt ?? o.createdAt })),
     events: evs.map((e) => ({ type: e.type, at: e.at, invitationId: e.invitationId })),
     gmail: g.state,
   };

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "./api";
 import type { Failure, InvRow, RunDetail, RunSummary, SiteStatus } from "./types";
 import { ActionButton, Banner, inr, OUTCOME_LABEL, OutcomeBadge, Pixel, Segments, type Outcome } from "./ui";
+import { MailActivity } from "./activity";
 import { FormatGuide, Guardrails, Hero, HowItWorks } from "./landing";
 import { UploadPanel } from "./upload";
 
@@ -245,6 +246,7 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
             ))}
           </div>
 
+          <MailActivity d={d} onSelect={(id) => setSelected(id)} />
           <AttentionQueue d={d} onRetry={(path, body, label) => act(path, body, label)} onSelect={(id) => setSelected(id)} />
 
           <div className="grid gap-4 xl:grid-cols-[1fr_420px]">

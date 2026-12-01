@@ -10,7 +10,7 @@ export interface Failure {
   id: string; invitationId: string | null; operation: string; explanation: string; attempts: number; blocking: boolean;
   nextAction: string; correlationId: string; at: string;
 }
-export interface OutboxRow { id: string; purpose: string; to: string; subject: string; status: string; attempts: number; lastError: string | null }
+export interface OutboxRow { id: string; invitationId: string | null; purpose: string; to: string; subject: string; status: string; attempts: number; lastError: string | null; at: string }
 export interface RunDetail {
   run: {
     id: string; mode: "simulation" | "live"; status: "uploaded" | "starting" | "running" | "finalizing" | "completed" | "start_failed";
