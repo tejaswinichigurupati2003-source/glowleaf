@@ -218,3 +218,32 @@ test("a second browser opens the same campaigns through a one-time device link",
   await expect(stranger.getByText("expired or was already used")).toBeVisible();
   await other.close(); await third.close();
 });
+
+test("a campaign can be deleted with confirmation, and a stranger cannot delete it", async ({ page, browser }) => {
+  await upload(page, await workbook());
+  await page.getByTestId("product").fill("Glow Serum");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  await expect(page.getByTestId("run-status")).toHaveText("running");
+  const id = await page.evaluate(async () => (await (await fetch("/api/runs")).json()).runs[0].id);
+
+  const stranger = await browser.newContext(); // a different browser with no cookies
+  const denied = await stranger.request.delete(`http://localhost:3101/api/runs/${id}`);
+  expect(denied.status()).toBe(404);
+  await stranger.close();
+
+  await page.getByTestId("delete-run").click(); // sidebar trash
+  const dialog = page.getByTestId("delete-dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("This cannot be undone");
+  await expect(dialog).toContainText("Glow Serum Launch");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect((await page.request.get(`/api/runs/${id}`)).status()).toBe(200); // cancelling deleted nothing
+
+  await page.getByTestId("delete-campaign").click(); // the same action from the campaign header
+  await dialog.getByRole("button", { name: "Delete campaign" }).click();
+  await expect(page.getByText("Campaign deleted.")).toBeVisible();
+  await expect(page.getByText("No runs yet")).toBeVisible();
+  expect((await page.request.get(`/api/runs/${id}`)).status()).toBe(404);
+});

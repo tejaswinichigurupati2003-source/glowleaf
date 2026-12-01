@@ -8,7 +8,7 @@ export type OutcomeKey = "CONFIRMED" | "ESCALATED" | "DECLINED" | "NO_RESPONSE" 
 
 /** One campaign run's performance, for the home overview. Only the requesting visitor's runs. */
 /** Pass a visitor id for one workspace, or null for the Owner view across every workspace. */
-export async function runSummaries(db: DB, visitorId: string | null) {
+export async function runSummaries(db: DB, visitorId: string | null, actor: { visitorId: string | null; owner: boolean } = { visitorId, owner: false }) {
   const rows = await db.select().from(runs).where(visitorId ? eq(runs.visitorId, visitorId) : undefined).orderBy(desc(runs.createdAt));
   if (!rows.length) return [];
   const runIds = rows.map((r) => r.id);
@@ -34,7 +34,9 @@ export async function runSummaries(db: DB, visitorId: string | null) {
       if (i.outcome === "CONFIRMED") confirmedPaise += (i.state as NegotiationState).confirmedPaise ?? 0;
     }
     return {
-      id: r.id, mode: r.mode, status: r.status, createdAt: r.createdAt, startedAt: r.startedAt, deadlineAt: r.deadlineAt,
+      id: r.id, mode: r.mode, status: r.status,
+      /** Whether the requester may act on (start, retry, delete) this campaign, versus only read it. */
+      canAct: actor.owner || (!!actor.visitorId && r.visitorId === actor.visitorId), createdAt: r.createdAt, startedAt: r.startedAt, deadlineAt: r.deadlineAt,
       completedAt: r.businessCompletedAt, simClock: r.simClock,
       campaigns: Object.keys(r.products), products: Object.values(r.products),
       total: mine.length, counts, confirmedPaise, maxExposurePaise: mine.reduce((a, i) => a + i.maxPaise, 0),

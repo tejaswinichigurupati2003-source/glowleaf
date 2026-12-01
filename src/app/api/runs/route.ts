@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
     const open = openView();
     const v = await visitorOf(db, req);
     if (!v && !owner && !open) return json({ runs: [], owner: false, open: false });
-    return json({ runs: await runSummaries(db, owner || open ? null : v!.id), owner, open });
+    return json({ runs: await runSummaries(db, owner || open ? null : v!.id, { visitorId: v?.id ?? null, owner }), owner, open });
   });
 }
 

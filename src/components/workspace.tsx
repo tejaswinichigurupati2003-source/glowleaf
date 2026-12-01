@@ -5,6 +5,7 @@ import type { Failure, InvRow, RunDetail, RunSummary, SiteStatus } from "./types
 import { ActionButton, Banner, inr, OUTCOME_LABEL, OutcomeBadge, Pixel, Segments, type Outcome } from "./ui";
 import { MailActivity } from "./activity";
 import { FormatGuide, Guardrails, Hero, HowItWorks } from "./landing";
+import { DeleteDialog, type DeleteTarget } from "./delete";
 import { DeviceLink, OwnerControl } from "./devices";
 import { Overview } from "./overview";
 import { UploadPanel } from "./upload";
@@ -18,6 +19,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
   const [owner, setOwner] = useState(false);
   const [openView, setOpenView] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<DeleteTarget | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [mode, setMode] = useState<"simulation" | "live">("simulation");
@@ -72,6 +74,14 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
     return () => clearInterval(t);
   }, [activeId, anyActive, loadRuns]);
 
+  const toTarget = (r: RunSummary): DeleteTarget => ({ id: r.id, name: r.campaigns.join(", ") || "Campaign", mode: r.mode, status: r.status, total: r.total, sent: r.emailsSent });
+  const afterDelete = (id: string) => {
+    setPendingDelete(null);
+    if (activeId === id) { setActiveId(null); setDetail(null); }
+    loadRuns();
+    setNotice({ tone: "info", text: "Campaign deleted." });
+  };
+
   const adopt = (d: RunDetail) => { setDetail(d); setActiveId(d.run.id); loadRuns(); };
 
   return (
@@ -102,11 +112,15 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
             {runs === null && <li className="px-3 py-2 text-muted">Loading…</li>}
             {runs?.length === 0 && <li className="px-3 py-2 text-muted">No runs yet. Upload a workbook to begin, or open a device link from your other browser. Are you the owner? Use Owner view in the header to see every campaign.</li>}
             {runs?.map((r) => (
-              <li key={r.id} className="border-t border-line">
-                <button aria-current={activeId === r.id} className={`w-full px-3 py-2 text-left hover:bg-section ${activeId === r.id ? "bg-blush" : ""}`} onClick={() => setActiveId(r.id)}>
+              <li key={r.id} className="relative border-t border-line">
+                <button aria-current={activeId === r.id} className={`w-full px-3 py-2 text-left hover:bg-section ${r.canAct ? "pr-11" : ""} ${activeId === r.id ? "bg-blush" : ""}`} onClick={() => setActiveId(r.id)}>
                   <div className="truncate font-medium">{r.campaigns.join(", ") || "Campaign"}</div>
                   <div className="mono text-[11px] uppercase text-muted">{r.mode} · {r.status.replace("_", " ")}</div>
                 </button>
+                {r.canAct && (
+                  <button type="button" data-testid="delete-run" aria-label={`Delete ${r.campaigns.join(", ") || "campaign"} (${r.mode}, ${r.status.replace("_", " ")})`}
+                    onClick={() => setPendingDelete(toTarget(r))} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-muted hover:bg-section hover:text-bad"><Pixel name="trash" size={16} /></button>
+                )}
               </li>
             ))}
           </ul>
@@ -122,7 +136,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
           {!detail && (
             <>
               <Hero compact={!!runs?.length} />
-              {!!runs?.length && <Overview runs={runs} onOpen={setActiveId} />}
+              {!!runs?.length && <Overview runs={runs} onOpen={setActiveId} onDelete={(r) => setPendingDelete(toTarget(r))} />}
               <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
                 <div id="new-upload" className="min-w-0 scroll-mt-20 space-y-4">
                   <UploadPanel mode={mode} onCreated={adopt} />
@@ -133,7 +147,9 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
               <Guardrails />
             </>
           )}
-          {detail && <RunView d={detail} site={site} turnstileSiteKey={turnstileSiteKey} setDetail={setDetail} setNotice={setNotice} />}
+          {detail && <RunView d={detail} site={site} turnstileSiteKey={turnstileSiteKey} setDetail={setDetail} setNotice={setNotice}
+            onDelete={() => setPendingDelete({ id: detail.run.id, name: Object.keys(detail.run.products).join(", "), mode: detail.run.mode, status: detail.run.status, total: detail.invitations.length, sent: detail.outbox.filter((o) => o.purpose === "creator" && o.status === "sent").length })} />}
+          <DeleteDialog target={pendingDelete} onClose={() => setPendingDelete(null)} onDeleted={afterDelete} />
         </main>
       </div>
     </div>
@@ -153,8 +169,8 @@ function SiteHealth({ site }: { site: SiteStatus | null }) {
   );
 }
 
-function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
-  d: RunDetail; site: SiteStatus | null; turnstileSiteKey: string; setDetail: (d: RunDetail) => void;
+function RunView({ d, site, turnstileSiteKey, setDetail, setNotice, onDelete }: {
+  d: RunDetail; site: SiteStatus | null; turnstileSiteKey: string; setDetail: (d: RunDetail) => void; onDelete: () => void;
   setNotice: (n: { tone: "bad" | "warn" | "info"; text: string } | null) => void;
 }) {
   const [filter, setFilter] = useState<Filter>(null);
@@ -213,6 +229,7 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice }: {
           <h2 className="font-[family-name:var(--font-heading)] text-2xl font-semibold">{Object.keys(r.products).join(", ")}</h2>
           <span className="mono rounded-full border border-line bg-canvas px-3 py-0.5 text-[11px] uppercase">{r.mode}</span>
           <span className="mono rounded-full border border-line bg-canvas px-3 py-0.5 text-[11px] uppercase" data-testid="run-status">{r.status.replace("_", " ")}</span>
+          {!viewOnly && <button type="button" className="btn ml-auto text-[13px] hover:!border-bad hover:!text-bad" data-testid="delete-campaign" onClick={onDelete}><Pixel name="trash" size={15} />Delete campaign</button>}
           {r.businessCompletedAt && <span className="mono text-[11px] uppercase text-ok">Business complete{r.reportingCompletedAt ? " · report sent" : " · report pending"}</span>}
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-3">

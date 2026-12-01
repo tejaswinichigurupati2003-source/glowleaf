@@ -36,7 +36,7 @@ function Kpi({ label, value, sub, icon }: { label: string; value: React.ReactNod
   );
 }
 
-export function Overview({ runs, onOpen }: { runs: RunSummary[]; onOpen: (id: string) => void }) {
+export function Overview({ runs, onOpen, onDelete }: { runs: RunSummary[]; onOpen: (id: string) => void; onDelete: (r: RunSummary) => void }) {
   const [scope, setScope] = useState<"all" | "live" | "simulation">("all");
   const shown = useMemo(() => runs.filter((r) => scope === "all" || r.mode === scope), [runs, scope]);
 
@@ -98,9 +98,9 @@ export function Overview({ runs, onOpen }: { runs: RunSummary[]; onOpen: (id: st
           const done = r.total - r.counts.OPEN;
           const live = r.status === "running" || r.status === "finalizing";
           return (
-            <li key={r.id}>
+            <li key={r.id} className="relative">
               <button onClick={() => onOpen(r.id)} data-testid="campaign-card" aria-label={`Open ${r.campaigns.join(", ")} campaign`}
-                className="card block w-full p-4 text-left transition-colors hover:border-accent hover:bg-blush">
+                className={`card block w-full p-4 text-left transition-colors hover:border-accent hover:bg-blush ${r.canAct ? "pr-12" : ""}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-[family-name:var(--font-heading)] text-xl font-semibold leading-tight">{r.campaigns.join(", ") || "Campaign"}</h3>
                   <span className="mono rounded-full border border-line px-2.5 py-0.5 text-[11px] uppercase">{r.mode}</span>
@@ -123,6 +123,10 @@ export function Overview({ runs, onOpen }: { runs: RunSummary[]; onOpen: (id: st
                 </dl>
                 {r.needsAttention > 0 && <div className="mt-2 text-[12px] font-medium text-warn">{r.needsAttention} item{r.needsAttention === 1 ? "" : "s"} need attention</div>}
               </button>
+              {r.canAct && (
+                <button type="button" data-testid="delete-card" aria-label={`Delete ${r.campaigns.join(", ") || "campaign"} campaign`} onClick={() => onDelete(r)}
+                  className="absolute right-3 top-3 rounded-lg p-2 text-muted hover:bg-section hover:text-bad"><Pixel name="trash" size={16} /></button>
+              )}
             </li>
           );
         })}

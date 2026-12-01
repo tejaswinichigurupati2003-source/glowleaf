@@ -32,11 +32,13 @@ async function tickStep(runId: string): Promise<TickResult> {
     return { done: r.status === "completed" || r.status === "missing", status: r.status };
   } catch (e) {
     const err = e as { kind?: string; message?: string };
-    await recordFailure(db, {
-      runId, operation: err.kind === "auth" ? "gmail_disconnected" : "processing_cycle",
-      explanation: err.kind === "auth" ? "Gmail is disconnected or authorization was revoked." : "A processing cycle failed and will be retried.",
-      nextAction: err.kind === "auth" ? "Reconnect Gmail on the owner setup page. Processing resumes automatically." : "Retries automatically on the next cycle.",
-    });
+    try {
+      await recordFailure(db, {
+        runId, operation: err.kind === "auth" ? "gmail_disconnected" : "processing_cycle",
+        explanation: err.kind === "auth" ? "Gmail is disconnected or authorization was revoked." : "A processing cycle failed and will be retried.",
+        nextAction: err.kind === "auth" ? "Reconnect Gmail on the owner setup page. Processing resumes automatically." : "Retries automatically on the next cycle.",
+      });
+    } catch { return { done: true, status: "missing" }; } // the campaign was deleted mid-cycle: stop quietly
     return { done: false, status: "degraded" };
   }
 }

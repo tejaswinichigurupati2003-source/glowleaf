@@ -31,5 +31,7 @@ export interface RunSummary {
   id: string; mode: "simulation" | "live"; status: string; createdAt: string; startedAt: string | null; deadlineAt: string | null; completedAt: string | null;
   campaigns: string[]; products: string[]; total: number;
   counts: { CONFIRMED: number; ESCALATED: number; DECLINED: number; NO_RESPONSE: number; OPEN: number };
+  /** Whether this viewer may act on the campaign (start, retry, delete), as opposed to only reading it. */
+  canAct: boolean;
   confirmedPaise: number; maxExposurePaise: number; replied: number; emailsSent: number; repliesReceived: number; needsAttention: number;
 }

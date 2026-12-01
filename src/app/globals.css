@@ -75,6 +75,8 @@ h1 { letter-spacing: -0.03em; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn-primary:hover:not(:disabled) { background: #4a1f3a; border-color: #4a1f3a; }
+.btn-danger { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
+.btn-danger:hover:not(:disabled) { background: #8a2c2c; border-color: #8a2c2c; }
 .input { border: 1px solid var(--border-strong); border-radius: 12px; padding: 10px 14px; background: var(--canvas); width: 100%; color: var(--text); }
 .input::placeholder { color: #9a8b92; }
 .mono { font-family: var(--font-plex-mono), ui-monospace, monospace; }
