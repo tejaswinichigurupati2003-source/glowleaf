@@ -73,17 +73,20 @@ describe("simulation adapters", () => {
 describe("email rendering and headers", () => {
   const decode = (raw: string) => Buffer.from(raw, "base64url").toString("utf8");
   const body = "Hi Riya,\n\nHere's the plan:\n\n  Campaign: Glow Serum Launch\n  Fee: ₹10,000\n\nWarm regards,\nGlowleaf";
-  it("builds multipart plain + HTML with a display name and unsubscribe header for creator mail", () => {
+  it("sends creator mail as plain personal text with a display name and no bulk-mail markers", () => {
     const m = decode(buildRaw({ to: "r@x.in", subject: "[INV-001] Hello", body, key: "k", kind: "creator" }, "me@x.in", "Glowleaf Creator Partnerships"));
     expect(m).toContain('From: "Glowleaf Creator Partnerships" <me@x.in>');
-    expect(m).toContain("List-Unsubscribe: <mailto:me@x.in?subject=Unsubscribe>");
-    expect(m).toMatch(/multipart\/alternative; boundary=/);
     expect(m).toContain("Content-Type: text/plain");
-    expect(m).toContain("Content-Type: text/html");
+    expect(m).not.toContain("text/html");
+    expect(m).not.toContain("multipart");
+    expect(m).not.toContain("List-Unsubscribe");
     expect(m).not.toContain("X-Glowleaf-Key");
   });
-  it("omits the unsubscribe header on internal mail", () => {
-    expect(decode(buildRaw({ to: "m@x.in", subject: "s", body: "x", key: "k", kind: "internal" }, "me@x.in"))).not.toContain("List-Unsubscribe");
+  it("sends internal mail as multipart with a branded HTML version", () => {
+    const m = decode(buildRaw({ to: "m@x.in", subject: "s", body, key: "k", kind: "internal" }, "me@x.in"));
+    expect(m).toContain("multipart/alternative; boundary=");
+    expect(m).toContain("Content-Type: text/html");
+    expect(m).not.toContain("List-Unsubscribe");
   });
   it("renders a details card, escapes HTML, and keeps report lines monospace", () => {
     const html = renderEmailHtml(body + "\n\n<script>alert(1)</script>");

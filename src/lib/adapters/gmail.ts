@@ -18,18 +18,21 @@ const wrap76 = (b64: string) => b64.replace(/.{1,76}/g, "$&\r\n").trimEnd();
 const b64 = (s: string) => wrap76(Buffer.from(s, "utf8").toString("base64"));
 
 /**
- * Builds a multipart/alternative message (plain text + branded HTML) with a display name and, for creator
- * mail, a List-Unsubscribe header. These are what receiving mail servers expect from legitimate senders.
+ * Creator mail is a one-to-one negotiation, so it is sent as plain personal text with a display name and no
+ * bulk-mail markers (HTML template, List-Unsubscribe): those push mail to Promotions, Updates or Spam, which is
+ * where templated messages from a new sender end up. Internal mail to managers is multipart with a branded HTML
+ * version, since managers expect a readable report.
  */
 export function buildRaw(req: SendRequest, from: string, fromName = process.env.SENDER_NAME ?? "Glowleaf Creator Partnerships"): string {
   const subject = `=?UTF-8?B?${Buffer.from(header(req.subject)).toString("base64")}?=`;
   const name = header(fromName).replace(/["\\<>]/g, "");
+  const base = [`From: "${name}" <${header(from)}>`, `To: ${header(req.to)}`, `Subject: ${subject}`, "MIME-Version: 1.0"];
+  if (req.kind === "creator") {
+    const mime = [...base, "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(req.body), ""].join("\r\n");
+    return Buffer.from(mime).toString("base64url");
+  }
   const boundary = `glowleaf-${randomBytes(12).toString("hex")}`;
-  const headers = [
-    `From: "${name}" <${header(from)}>`, `To: ${header(req.to)}`, `Reply-To: ${header(from)}`, `Subject: ${subject}`,
-    ...(req.kind === "creator" ? [`List-Unsubscribe: <mailto:${header(from)}?subject=Unsubscribe>`] : []),
-    "MIME-Version: 1.0", `Content-Type: multipart/alternative; boundary="${boundary}"`,
-  ];
+  const headers = [...base, `Reply-To: ${header(from)}`, `Content-Type: multipart/alternative; boundary="${boundary}"`];
   const part = (type: string, body: string) =>
     [`--${boundary}`, `Content-Type: ${type}; charset=UTF-8`, "Content-Transfer-Encoding: base64", "", b64(body)].join("\r\n");
   const mime = [...headers, "", part("text/plain", req.body), part("text/html", renderEmailHtml(req.body)), `--${boundary}--`, ""].join("\r\n");
