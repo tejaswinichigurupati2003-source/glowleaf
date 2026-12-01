@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { randomBytes } from "node:crypto";
 import { getDb, schema, DatabaseNotConfigured, type DB } from "../db/client";
 import { sha256 } from "../security/crypto";
+import { visitorBySecret } from "./workspace";
 
 const COOKIE = "gl_session";
 
@@ -28,10 +29,10 @@ export function sameOrigin(req: NextRequest): boolean {
 export const clientIpHash = (req: NextRequest) =>
   sha256(`${(req.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim()}|${process.env.SESSION_SECRET ?? "dev"}`);
 
+/** A device is identified by its cookie secret: the original browser, or one that joined via a workspace link. */
 export async function visitorOf(db: DB, req: NextRequest) {
   const secret = req.cookies.get(COOKIE)?.value;
-  if (!secret) return null;
-  return (await db.select().from(schema.visitors).where(eq(schema.visitors.secretHash, sha256(secret))).limit(1))[0] ?? null;
+  return secret ? visitorBySecret(db, secret) : null;
 }
 
 /** Server-issued capability cookie: a random secret, stored only as a hash. */

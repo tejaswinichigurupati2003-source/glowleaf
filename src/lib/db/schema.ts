@@ -159,3 +159,19 @@ export const simMail = pgTable("sim_mail", {
   body: text("body").notNull(),
   at: ts("at").notNull(),
 }, (t) => [index("sim_mail_thread_idx").on(t.runId, t.threadId)]);
+
+/** Extra browsers/devices that joined an existing workspace. Only a hash of each device's secret is stored. */
+export const visitorSessions = pgTable("visitor_sessions", {
+  secretHash: text("secret_hash").primaryKey(),
+  visitorId: text("visitor_id").notNull().references(() => visitors.id, { onDelete: "cascade" }),
+  createdAt: created(),
+}, (t) => [index("visitor_sessions_visitor_idx").on(t.visitorId)]);
+
+/** One-time, short-lived links that let another device join a workspace without accounts. Stored hashed. */
+export const workspaceLinks = pgTable("workspace_links", {
+  tokenHash: text("token_hash").primaryKey(),
+  visitorId: text("visitor_id").notNull().references(() => visitors.id, { onDelete: "cascade" }),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+  createdAt: created(),
+}, (t) => [index("workspace_links_visitor_idx").on(t.visitorId)]);

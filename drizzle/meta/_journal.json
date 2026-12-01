@@ -15,6 +15,13 @@
       "when": 1796111419709,
       "tag": "0001_sim_mail",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796134918665,
+      "tag": "0002_device_links",
+      "breakpoints": true
     }
   ]
 }

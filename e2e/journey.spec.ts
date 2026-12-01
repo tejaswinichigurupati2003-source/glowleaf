@@ -188,3 +188,33 @@ test("home shows every campaign's performance and opens a campaign from its card
   await expect(page.getByTestId("run-status")).toHaveText("running");
   await expect(page.getByTestId("counter-CONFIRMED")).toContainText("1");
 });
+
+test("a second browser opens the same campaigns through a one-time device link", async ({ page, browser }) => {
+  await upload(page, await workbook());
+  await page.getByTestId("product").fill("Glow Serum");
+  await page.getByRole("button", { name: "Validate and preview" }).click();
+  await page.getByRole("button", { name: "Start simulation" }).click();
+  await expect(page.getByTestId("run-status")).toHaveText("running");
+
+  await page.getByTestId("device-link-open").click();
+  const field = page.getByTestId("device-link");
+  await expect(field).toHaveValue(/\/join\?t=/);
+  const link = await field.inputValue();
+
+  const other = await browser.newContext(); // a different browser profile with no cookies
+  const phone = await other.newPage();
+  await phone.goto("/");
+  await phone.goto(link.replace(/^https?:\/\/[^/]+/, "http://localhost:3101"));
+  await expect(phone.getByRole("heading", { name: "Open your campaigns here" })).toBeVisible();
+  await phone.getByRole("button", { name: "Open campaigns here" }).click();
+  await expect(phone.getByTestId("campaign-card")).toHaveCount(1);
+  await expect(phone.getByTestId("campaign-card")).toContainText("Glow Serum Launch");
+
+  // The link works once: a third browser using it is refused.
+  const third = await browser.newContext();
+  const stranger = await third.newPage();
+  await stranger.goto(link.replace(/^https?:\/\/[^/]+/, "http://localhost:3101"));
+  await stranger.getByRole("button", { name: "Open campaigns here" }).click();
+  await expect(stranger.getByText("expired or was already used")).toBeVisible();
+  await other.close(); await third.close();
+});
