@@ -30,7 +30,8 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
   }, [jumpToUpload]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
-  const [mode, setMode] = useState<"simulation" | "live">("simulation");
+  const [picked, setMode] = useState<"simulation" | "live" | null>(null);
+  const mode: "simulation" | "live" = picked ?? (site?.liveEnabled ? "live" : "simulation"); // real outreach is the default whenever it is available
   const [notice, setNotice] = useState<{ tone: "bad" | "warn" | "info"; text: string } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 

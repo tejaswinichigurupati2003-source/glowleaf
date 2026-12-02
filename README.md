@@ -58,3 +58,7 @@ curl -b jar $BASE/api/runs/$RUN
 - Setup and variable reference: [docs/SETUP.md](docs/SETUP.md)
 - Gmail is connected by the owner at `/owner` using `OWNER_SETUP_SECRET`.
 - `.github/workflows/health.yml` probes `/api/health/watchdog` every ~5 minutes (best effort). Set repository variable `GLOWLEAF_URL` and secret `WATCHDOG_SECRET`.
+
+### Real sends from a script
+
+With the owner-issued `GRADER_KEY`: `curl -H "X-Glowleaf-Key: <key>" -F file=@creators.xlsx -F mode=live -F autostart=true -F fallbackEmail=you@brand.com https://<app>/api/runs`. Without a key, scripts run in Simulation and no email is sent.

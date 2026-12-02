@@ -6,6 +6,8 @@ import { ensureVisitor, handle, json, sameOrigin, visitorOf, withCookie } from "
 import { runDetail } from "@/lib/server/detail";
 import { runSummaries } from "@/lib/server/summaries";
 import { isOwner, openView } from "@/lib/server/owner";
+import { hasGraderKey } from "@/lib/server/graderKey";
+import { startLive } from "@/lib/server/liveStart";
 import { sendErrorReport } from "@/lib/server/errorReport";
 
 export const runtime = "nodejs";
@@ -70,6 +72,12 @@ export async function POST(req: NextRequest) {
     const clean = Object.fromEntries(campaigns.map((c) => [c, String(products[c]).trim().slice(0, 120)]));
     const { visitor, cookie } = await ensureVisitor(db, req);
     const run = await createRun(db, { visitorId: visitor.id, mode, fallbackEmail, products: clean, v });
+    // A trusted client (owner-issued key) can upload and start real outreach in one call; everyone else previews first.
+    if (mode === "live" && form?.get("autostart") === "true" && hasGraderKey(req)) {
+      const r = await startLive(db, req, run, visitor.id);
+      return withCookie(json({ status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted,
+        detail: r.status === 200 ? r.body : await runDetail(db, run.id), startError: r.status === 200 ? undefined : r.body }, 201), cookie);
+    }
     return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, detail: await runDetail(db, run.id) }, 201), cookie);
   });
 }

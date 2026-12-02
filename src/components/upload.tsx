@@ -35,15 +35,15 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
     setMessage("Sample workbook loaded. Add your email and validate. Simulation mode never sends email.");
   }
 
-  async function submit() {
+  async function submit(asMode: "simulation" | "live" = mode) {
     setMessage(null); setInvalid(null);
     if (!file) return setMessage("Choose an .xlsx workbook.");
     if (file.size > 4 * 1024 * 1024) return setMessage("This file is larger than the 4 MB upload limit. Remove unused rows or images and try again.");
     const form = new FormData();
-    form.set("file", file); form.set("fallbackEmail", email); form.set("mode", mode); form.set("products", JSON.stringify(products));
+    form.set("file", file); form.set("fallbackEmail", email); form.set("mode", asMode); form.set("products", JSON.stringify(products));
     try {
       const r = await api<{ status: string; campaigns?: string[]; detail?: RunDetail }>("/api/runs", { method: "POST", form });
-      if (r.status === "needs_products") { setCampaigns(r.campaigns ?? []); setMessage("Enter a product name for each campaign to continue."); return; }
+      if (r.status === "needs_products") { const cs = r.campaigns ?? []; setCampaigns(cs); setProducts((p) => Object.fromEntries(cs.map((c) => [c, p[c] || c]))); setMessage("Confirm the product name for each campaign to continue."); return; }
       if (r.detail) onCreated(r.detail);
     } catch (e) {
       const err = e as ApiError;
@@ -88,11 +88,12 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
-          <ActionButton primary onAction={submit} pendingLabel="Validating…" disabled={!file || !email || !productsReady}>
+          <ActionButton primary onAction={() => submit()} pendingLabel="Validating…" disabled={!file || !email || !productsReady}>
             {campaigns ? "Validate and preview" : "Upload and validate"}
           </ActionButton>
           <ActionButton onAction={loadSample} pendingLabel="Loading…">Use sample workbook</ActionButton>
           <a className="text-accent underline" href="/api/template" download>Download template</a>
+          {invalid && mode === "live" && <ActionButton onAction={() => submit("simulation")} pendingLabel="Validating…" disabled={!file}>Run as a simulation instead</ActionButton>}
           <span className="mono ml-auto text-[11px] uppercase text-muted">Mode: {mode}</span>
         </div>
       </div>

@@ -58,3 +58,7 @@ Mail to people who have never heard from the sender often lands in Spam at first
 3. **Start small.** Send to a few creators first, then ramp up. The per-day caps (`MAX_CREATOR_EMAILS_PER_DAY`) protect reputation as well as quota.
 4. **Domain hardening (Workspace admin).** Move DKIM to a 2048-bit key (Admin console > Apps > Gmail > Authenticate email), and move DMARC from `p=none` toward `quarantine` once reports look clean.
 5. **Use a mailbox with history.** A mailbox that has sent and received real conversations delivers better than a brand-new one.
+
+## Trusted script access (GRADER_KEY)
+
+Live starts normally need a human Turnstile check, which a script cannot pass. Set `GRADER_KEY` (16+ random characters) and share it privately with whoever runs automated tests. They send it as the `X-Glowleaf-Key` header with `mode=live` and `autostart=true` on `POST /api/runs`, and one call uploads, validates and starts real outreach. Quotas, the daily sending caps and validation (including refusal of placeholder addresses) still apply. Unset the variable to turn this off.
