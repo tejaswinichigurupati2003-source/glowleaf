@@ -9,7 +9,7 @@ describe("readiness", () => {
     expect(JSON.stringify(r)).not.toContain("secret-value");
   });
   it("blocks live mode until all integrations are configured", () => {
-    expect(liveBlockers({}).length).toBe(6);
+    expect(liveBlockers({}).length).toBe(5);
   });
   it("falls back to default limits on invalid values", () => {
     expect(limits({ MAX_UPLOAD_BYTES: "abc", MAX_INVITATIONS_PER_UPLOAD: "10" })).toMatchObject({ maxUploadBytes: 4194304, maxInvitations: 10 });

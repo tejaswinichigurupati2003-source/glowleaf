@@ -25,7 +25,7 @@ export interface RunDetail {
   /** False when the viewer may read this campaign but not act on it (open view, someone else's run). */
   canAct?: boolean;
 }
-export interface SiteStatus { database: string; gmail: string; gemini: string; turnstile: string; liveEnabled: boolean }
+export interface SiteStatus { database: string; gmail: string; gemini: string; liveEnabled: boolean }
 export interface ValidationError { sheet: string; row: number; field: string; message: string }
 export interface RunSummary {
   id: string; mode: "simulation" | "live"; status: string; createdAt: string; startedAt: string | null; deadlineAt: string | null; completedAt: string | null;

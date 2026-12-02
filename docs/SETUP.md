@@ -16,12 +16,11 @@ Credential-independent work (engine, workbook validation, simulation, UI) runs w
 | `SESSION_SECRET` | `openssl rand -base64 32` | All | Yes |
 | `OWNER_SETUP_SECRET` | Any long random string | Production | Live only |
 | `WATCHDOG_SECRET` | Any long random string; also a GitHub Actions secret | Production | Yes for health checks |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile widget | Production | Live only |
 | `SENDER_NAME` | Display name on outgoing mail, default "Glowleaf Creator Partnerships" | Optional | No |
 | `OWNER_VIEW_OPEN` | `true` lets every visitor read every campaign, read-only (acting still needs the owner or the campaign's own browser). Unset or any other value keeps campaigns private | Optional | No |
 | `MAX_*` limits | Defaults in `.env.example` | Optional | No |
 
-Only the Turnstile site key is public. Never prefix server credentials with `NEXT_PUBLIC_`.
+Never prefix server credentials with `NEXT_PUBLIC_`.
 
 ## Gmail OAuth (existing client)
 
@@ -45,7 +44,6 @@ npm run dev
 | Database schema and migration | Generated (`drizzle/0000_init.sql`), not yet applied |
 | Gmail | Pending: no credentials supplied, not connected |
 | Gemini | Pending: no key supplied |
-| Turnstile | Pending: no keys supplied |
 | Vercel Workflow execution | Not yet implemented |
 | Deployment | Not yet done |
 
@@ -59,6 +57,3 @@ Mail to people who have never heard from the sender often lands in Spam at first
 4. **Domain hardening (Workspace admin).** Move DKIM to a 2048-bit key (Admin console > Apps > Gmail > Authenticate email), and move DMARC from `p=none` toward `quarantine` once reports look clean.
 5. **Use a mailbox with history.** A mailbox that has sent and received real conversations delivers better than a brand-new one.
 
-## Trusted script access (GRADER_KEY)
-
-Live starts normally need a human Turnstile check, which a script cannot pass. Set `GRADER_KEY` (16+ random characters) and share it privately with whoever runs automated tests. They send it as the `X-Glowleaf-Key` header with `mode=live` and `autostart=true` on `POST /api/runs`, and one call uploads, validates and starts real outreach. Quotas, the daily sending caps and validation (including refusal of placeholder addresses) still apply. Unset the variable to turn this off.

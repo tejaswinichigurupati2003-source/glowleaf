@@ -14,7 +14,7 @@ type Filter = Outcome | "OPEN" | null;
 type SortKey = "inviteId" | "creatorName" | "offerPaise" | "outcome" | "stage";
 const ACTIVE = ["starting", "running", "finalizing"];
 
-export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
+export function Workspace() {
   const [site, setSite] = useState<SiteStatus | null>(null);
   const [runs, setRuns] = useState<RunSummary[] | null>(null);
   const [owner, setOwner] = useState(false);
@@ -156,7 +156,7 @@ export function Workspace({ turnstileSiteKey }: { turnstileSiteKey: string }) {
               <Guardrails />
             </>
           )}
-          {detail && <RunView d={detail} site={site} turnstileSiteKey={turnstileSiteKey} setDetail={setDetail} setNotice={setNotice}
+          {detail && <RunView d={detail} site={site} setDetail={setDetail} setNotice={setNotice}
             onDelete={() => setPendingDelete({ id: detail.run.id, name: Object.keys(detail.run.products).join(", "), mode: detail.run.mode, status: detail.run.status, total: detail.invitations.length, sent: detail.outbox.filter((o) => o.purpose === "creator" && o.status === "sent").length })} />}
           <DeleteDialog target={pendingDelete} onClose={() => setPendingDelete(null)} onDeleted={afterDelete} />
         </main>
@@ -178,15 +178,14 @@ function SiteHealth({ site }: { site: SiteStatus | null }) {
   );
 }
 
-function RunView({ d, site, turnstileSiteKey, setDetail, setNotice, onDelete }: {
-  d: RunDetail; site: SiteStatus | null; turnstileSiteKey: string; setDetail: (d: RunDetail) => void; onDelete: () => void;
+function RunView({ d, site, setDetail, setNotice, onDelete }: {
+  d: RunDetail; site: SiteStatus | null; setDetail: (d: RunDetail) => void; onDelete: () => void;
   setNotice: (n: { tone: "bad" | "warn" | "info"; text: string } | null) => void;
 }) {
   const [filter, setFilter] = useState<Filter>(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "inviteId", dir: 1 });
   const [selected, setSelected] = useState<string | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const tableRef = useRef<HTMLDivElement>(null);
   const r = d.run;
 
@@ -216,7 +215,6 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice, onDelete }: 
   const viewOnly = d.canAct === false;
   const liveBlocked = live && !(site?.liveEnabled);
   const blockingFailures = d.failures.filter((f) => f.blocking);
-  const startNeedsToken = live && r.status === "uploaded" && !!turnstileSiteKey;
 
   const toggle = (f: Filter) => {
     setFilter(filter === f ? null : f);
@@ -266,8 +264,8 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice, onDelete }: 
       </div>
 
       {r.status === "uploaded" && (
-        <Preview d={d} blocked={liveBlocked} startNeedsToken={startNeedsToken} token={token} setToken={setToken} siteKey={turnstileSiteKey}
-          viewOnly={viewOnly} onStart={() => act(`/api/runs/${r.id}/start`, { turnstileToken: token }, "Start")} />
+        <Preview d={d} blocked={liveBlocked}
+          viewOnly={viewOnly} onStart={() => act(`/api/runs/${r.id}/start`, {}, "Start")} />
       )}
 
       {r.status === "start_failed" && !viewOnly && (
@@ -339,8 +337,8 @@ function RunView({ d, site, turnstileSiteKey, setDetail, setNotice, onDelete }: 
   );
 }
 
-function Preview({ d, blocked, viewOnly, startNeedsToken, token, setToken, siteKey, onStart }: {
-  d: RunDetail; blocked: boolean; viewOnly: boolean; startNeedsToken: boolean; token: string | null; setToken: (t: string | null) => void; siteKey: string; onStart: () => Promise<void>;
+function Preview({ d, blocked, viewOnly, onStart }: {
+  d: RunDetail; blocked: boolean; viewOnly: boolean; onStart: () => Promise<void>;
 }) {
   const live = d.run.mode === "live";
   return (
@@ -375,8 +373,7 @@ function Preview({ d, blocked, viewOnly, startNeedsToken, token, setToken, siteK
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
-        {startNeedsToken && <Turnstile siteKey={siteKey} onToken={setToken} />}
-        <ActionButton primary onAction={onStart} pendingLabel="Starting…" disabled={blocked || viewOnly || (startNeedsToken && !token)}
+        <ActionButton primary onAction={onStart} pendingLabel="Starting…" disabled={blocked || viewOnly}
           title={blocked ? "Live outreach is unavailable until integrations are configured" : undefined}>
           {live ? "Start live outreach" : "Start simulation"}
         </ActionButton>
@@ -386,23 +383,6 @@ function Preview({ d, blocked, viewOnly, startNeedsToken, token, setToken, siteK
       </div>
     </section>
   );
-}
-
-function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (t: string | null) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const w = window as unknown as { turnstile?: { render: (el: HTMLElement, o: object) => string; remove: (id: string) => void } };
-    let id: string | undefined;
-    const mount = () => { if (ref.current && w.turnstile && !id) id = w.turnstile.render(ref.current, { sitekey: siteKey, callback: onToken, "expired-callback": () => onToken(null), "error-callback": () => onToken(null) }); };
-    if (w.turnstile) mount();
-    else {
-      let s = document.querySelector<HTMLScriptElement>("script[data-turnstile]");
-      if (!s) { s = document.createElement("script"); s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; s.async = true; s.dataset.turnstile = "1"; document.head.appendChild(s); }
-      s.addEventListener("load", mount);
-    }
-    return () => { if (id) w.turnstile?.remove(id); };
-  }, [siteKey, onToken]);
-  return <div ref={ref} aria-label="Verification challenge" />;
 }
 
 function AttentionQueue({ d, onRetry, onSelect }: { d: RunDetail; onRetry: (path: string, body: unknown, label: string) => Promise<void>; onSelect: (id: string) => void }) {

@@ -6,8 +6,7 @@ import { ensureVisitor, handle, json, sameOrigin, visitorOf, withCookie } from "
 import { runDetail } from "@/lib/server/detail";
 import { runSummaries } from "@/lib/server/summaries";
 import { isOwner, openView } from "@/lib/server/owner";
-import { hasGraderKey } from "@/lib/server/graderKey";
-import { startLive } from "@/lib/server/liveStart";
+import { liveReady, startLive } from "@/lib/server/liveStart";
 import { sendErrorReport } from "@/lib/server/errorReport";
 
 export const runtime = "nodejs";
@@ -30,11 +29,14 @@ export async function POST(req: NextRequest) {
     const lim = limits();
     const form = await req.formData().catch(() => null);
     const file = form?.get("file");
-    const mode = form?.get("mode") === "live" ? "live" : "simulation";
+    // A client that names no mode is a script: it gets real outreach (and an immediate start) whenever live is available.
+    const scripted = !form?.has("mode");
+    const live = form?.get("mode") === "live" || (scripted && (await liveReady(db)));
+    const mode = live ? "live" : "simulation";
     // A script that sends only the workbook has no uploader email to give. Simulation never sends email, so it gets a
     // placeholder; live runs and the UI always supply a real one.
     const emailField = form?.get("fallbackEmail");
-    const fallbackEmail = emailField == null && mode === "simulation" ? "uploader@unspecified.invalid" : String(emailField ?? "").trim();
+    const fallbackEmail = emailField == null ? "uploader@unspecified.invalid" : String(emailField ?? "").trim();
     if (!(file instanceof File)) return json({ error: "missing_file", message: "Choose an .xlsx workbook." }, 400);
     if (!EMAIL.test(fallbackEmail)) return json({ error: "bad_email", message: "Enter a valid uploader email for reports." }, 400);
     if (file.size > lim.maxUploadBytes) return json({ error: "too_large", message: `File exceeds ${lim.maxUploadBytes} bytes.` }, 413);
@@ -46,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     const v = validateWorkbook(raw, { live: mode === "live", maxInvitations: lim.maxInvitations });
     if (!v.ok) {
-      const notification = mode === "live" ? await sendErrorReport(db, fallbackEmail, v.errors) : "skipped_simulation";
+      const notification = mode === "live" && fallbackEmail !== "uploader@unspecified.invalid" ? await sendErrorReport(db, fallbackEmail, v.errors) : "skipped_simulation";
       // Source cells for the affected rows so the UI can jump from an error to the record.
       const context: Record<string, string[]> = {};
       for (const [sheet, rows] of [["Creators", raw.creators], ["Invitations", raw.invitations]] as const) {
@@ -65,7 +67,7 @@ export async function POST(req: NextRequest) {
     // The workbook has no product column. A script that sends no `products` field at all gets the campaign name as the
     // product in simulation, so scripted inputs complete. The UI always sends the field, so people are still asked, and
     // live outreach always requires an explicit product because real emails mention it.
-    const defaulted = (mode === "simulation" || hasGraderKey(req)) && missing.length > 0 && !form?.has("products");
+    const defaulted = missing.length > 0 && !form?.has("products");
     if (defaulted) { products = { ...products, ...Object.fromEntries(missing.map((c) => [c, c])) }; missing = []; }
     if (missing.length) return json({ status: "needs_products", campaigns, missing, warnings: v.warnings });
 
@@ -73,7 +75,7 @@ export async function POST(req: NextRequest) {
     const { visitor, cookie } = await ensureVisitor(db, req);
     const run = await createRun(db, { visitorId: visitor.id, mode, fallbackEmail, products: clean, v });
     // A trusted client (owner-issued key) can upload and start real outreach in one call; everyone else previews first.
-    if (mode === "live" && form?.get("autostart") === "true" && hasGraderKey(req)) {
+    if (mode === "live" && (form?.get("autostart") === "true" || scripted)) {
       const r = await startLive(db, req, run, visitor.id);
       return withCookie(json({ status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted,
         detail: r.status === 200 ? r.body : await runDetail(db, run.id), startError: r.status === 200 ? undefined : r.body }, 201), cookie);

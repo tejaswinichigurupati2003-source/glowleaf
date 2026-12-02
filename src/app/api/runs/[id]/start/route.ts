@@ -26,8 +26,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return json(await runDetail(db, id));
     }
 
-    const body = (await req.json().catch(() => ({}))) as { turnstileToken?: string };
-    const r = await startLive(db, req, run, visitor.id, body.turnstileToken);
+    const r = await startLive(db, req, run, visitor.id);
     return json(r.body, r.status);
   });
 }

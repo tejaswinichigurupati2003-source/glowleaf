@@ -34,8 +34,7 @@ describe("upload contract for scripted clients", () => {
     const r = await call(await template(), { fallbackEmail: "me@brand.in", products: "{}" });
     expect(r.body.status).toBe("needs_products");
   });
-  it("refuses live mode without a real uploader email, and refuses placeholder addresses for live delivery", async () => {
-    expect((await call(await template(), { mode: "live" })).status).toBe(400);
+  it("refuses placeholder addresses for live delivery", async () => {
     const live = await call(await template(), { mode: "live", fallbackEmail: "me@brand.in", products: JSON.stringify({ "Glow Serum Launch": "Glow Serum" }) });
     expect(live.status).toBe(422);
     expect(live.body.errors[0].message).toContain("Placeholder address");

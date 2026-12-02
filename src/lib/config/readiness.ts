@@ -1,4 +1,4 @@
-export type Integration = "core" | "database" | "gemini" | "gmail" | "secrets" | "turnstile";
+export type Integration = "core" | "database" | "gemini" | "gmail" | "secrets";
 
 const REQUIRED: Record<Integration, string[]> = {
   core: ["APP_URL"],
@@ -6,7 +6,6 @@ const REQUIRED: Record<Integration, string[]> = {
   gemini: ["GEMINI_API_KEY", "GEMINI_MODEL"],
   gmail: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_REDIRECT_URI", "GMAIL_EXPECTED_SENDER_EMAIL"],
   secrets: ["TOKEN_ENCRYPTION_KEY", "SESSION_SECRET", "OWNER_SETUP_SECRET", "WATCHDOG_SECRET"],
-  turnstile: ["NEXT_PUBLIC_TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"],
 };
 
 export interface Readiness { integration: Integration; ready: boolean; missing: string[] }

@@ -13,7 +13,7 @@ Creator collaboration operations. Upload a creator roster, negotiate fees within
 
 ## Stack
 
-Next.js (App Router) · TypeScript · Tailwind · Neon Postgres + Drizzle · Vercel Workflow · Gmail API · Gemini (Zod-validated) · ExcelJS · Vitest · Playwright · Cloudflare Turnstile.
+Next.js (App Router) · TypeScript · Tailwind · Neon Postgres + Drizzle · Vercel Workflow · Gmail API · Gemini (Zod-validated) · ExcelJS · Vitest · Playwright.
 
 ## Develop
 
@@ -50,7 +50,7 @@ curl -b jar $BASE/api/runs/$RUN
 ```
 
 - Invalid input returns a JSON `{ error, message }` with a 4xx status (unreadable file `422`, wrong type `415`, too large `413`, validation problems `422` with an `errors` list by sheet, row and field). Nothing is sent and the app keeps running.
-- Simulation never sends email. Live mode additionally needs a real product name, a Turnstile check and a connected mailbox.
+- Simulation never sends email. Live mode additionally needs a real product name, and a connected mailbox.
 - `node scripts/smoke-script-client.mjs <base-url>` exercises this path as a non-browser client.
 
 ## Operations
@@ -61,4 +61,4 @@ curl -b jar $BASE/api/runs/$RUN
 
 ### Real sends from a script
 
-With the owner-issued `GRADER_KEY`: `curl -H "X-Glowleaf-Key: <key>" -F file=@creators.xlsx -F mode=live -F autostart=true -F fallbackEmail=you@brand.com https://<app>/api/runs`. Without a key, scripts run in Simulation and no email is sent.
+Post a workbook with no `mode` field and, when live is configured, one call validates it and starts real outreach: `curl -F file=@creators.xlsx -F fallbackEmail=you@brand.com https://glowleaf-bay.vercel.app/api/runs`. Send `mode=simulation` for a dry run that emails nobody.

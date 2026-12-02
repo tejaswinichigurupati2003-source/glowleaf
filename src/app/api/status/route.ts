@@ -12,6 +12,6 @@ export async function GET() {
   let gmail: string = "pending";
   try { gmail = (await gmailStatus(await getDb())).state; }
   catch (e) { database = e instanceof DatabaseNotConfigured ? "not_configured" : "unreachable"; }
-  const liveEnabled = database === "ready" && gmail === "connected" && r.gemini && r.turnstile && r.secrets && r.core;
-  return json({ database, gmail, gemini: r.gemini ? "ready" : "pending", turnstile: r.turnstile ? "ready" : "pending", liveEnabled });
+  const liveEnabled = database === "ready" && gmail === "connected" && r.gemini && r.secrets && r.core;
+  return json({ database, gmail, gemini: r.gemini ? "ready" : "pending", liveEnabled });
 }
