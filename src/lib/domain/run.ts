@@ -30,6 +30,7 @@ const terms = (i: InvView, fee?: number) =>
     ...(fee != null ? [`  Fee: ${inr(fee)}`] : [])].join("\n");
 
 export const subjects = {
+  lateReply: (i: InvView) => `LATE REPLY [${i.inviteId}]`,
   creator: (i: InvView, s: string) => `[${i.inviteId}] ${s}`,
   /** One subject for the entire creator conversation, so every follow-up stays in the same thread. */
   thread: (i: InvView) => `[${i.inviteId}] Collaboration invitation: ${i.campaign}`,
@@ -100,6 +101,29 @@ export function applyReply(i: InvView, facts: Facts, n: number): Step {
  */
 export const escalationFollowUp = (i: InvView): Intent =>
   creatorMail(i, "escalation_followup", "", "Thanks for following up. Your request is still with the team, and someone will come back to you directly. Nothing has been agreed or declined yet, and I don't want to promise anything on their behalf in the meantime.", 0);
+
+/**
+ * A creator who replies after the window closed (or after the run finished) with no outcome yet. Nothing is agreed or
+ * reopened. The creator gets one holding note and the manager is told, so the promise that someone will follow up holds.
+ * Fixed keys (n = 0) cap this at one pair per invitation, which also prevents reply loops.
+ */
+export const lateReply = (i: InvView, evidence: string): Intent[] => [
+  creatorMail(i, "late_reply", "", "Thank you for getting back to us. The window for this invitation has closed, so I can’t confirm anything automatically. I have passed your message to the team and someone will come back to you directly. Nothing has been agreed or declined yet.", 0),
+  { purpose: "escalation", kind: "late_reply_manager", to: i.managerEmail, key: `${i.inviteId}:late_reply_manager`, subject: subjects.lateReply(i),
+    body: `Hi,
+
+${i.creatorName} replied on ${i.inviteId} after the two-hour window closed, so it was recorded as no response and nothing was changed automatically.
+
+  Campaign: ${i.campaign} (${i.product})
+  Last offer: ${inr(i.state.offerPaise)}
+
+They wrote: \"${evidence}\"
+
+The creator has been told someone will come back to them. Please reply to them directly if you want to proceed.
+
+Warm regards,
+Glowleaf` },
+];
 
 /** Timer evaluation at a given elapsed time. Reminder only for creators who never replied. */
 export function applyTimer(i: InvView, elapsedMin: number, n = 0): Step {

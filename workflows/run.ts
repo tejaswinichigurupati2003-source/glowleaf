@@ -11,8 +11,15 @@ export async function runWorkflow(runId: string): Promise<TickResult> {
   let last: TickResult = { done: false, status: "running" };
   for (let n = 0; n < 400; n++) { // ~6.5h ceiling; the 2h business window ends well before this
     last = await tickStep(runId);
-    if (last.done) return last;
+    if (last.done) break;
     await sleep("60s");
+  }
+  // Grace period: keep answering late replies for 24h (every 5 min) after the run completes. Never reopens a decision.
+  if (last.status === "completed") {
+    for (let g = 0; g < 288; g++) {
+      await sleep("5m");
+      if ((await tickStep(runId)).status === "missing") break;
+    }
   }
   return last;
 }

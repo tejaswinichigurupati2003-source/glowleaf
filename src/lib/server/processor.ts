@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { schema, type DB } from "../db/client";
 import { initialState, type NegotiationState } from "../domain/engine";
 import {
-  applyReply, applyTimer, buildSummaries, escalationFollowUp, initialOutreach, matchesConversation, stripQuoted, WINDOW_MIN,
+  applyReply, applyTimer, buildSummaries, escalationFollowUp, lateReply, initialOutreach, matchesConversation, stripQuoted, WINDOW_MIN,
   type InvView,
 } from "../domain/run";
 import type { ValidationResult } from "../domain/workbook";
@@ -76,6 +76,7 @@ export async function tickRun(db: DB, runId: string, d: Deps, now: Date): Promis
   for (const row of invs) {
     if (row.gmailThreadId) await pollInvitation(db, run.id, row, d, deadline, completed);
   }
+  if (completed) await flushOutbox(db, runId, flush); // late-reply notes queued while polling a finished run
 
   // Bounce notices arrive as separate threads. Surface them against the affected invitation, never as a refusal.
   if (!completed && d.mailbox.bounces) {
@@ -164,9 +165,12 @@ async function pollInvitation(db: DB, runId: string, row: typeof invitations.$in
         if (facts.optOut) await tx.insert(suppressions).values({ email: cur.creatorEmail, reason: "opt-out (late)" }).onConflictDoNothing();
         await tx.update(messages).set({ processedAt: new Date(), decision: { facts, late: true } }).where(eq(messages.id, msg.id));
         await tx.insert(events).values({ runId, invitationId: cur.id, type: facts.optOut ? "late_optout" : "late_reply", detail: { excerpt: facts.evidence } });
-        // An escalated creator who writes again gets one courtesy note (never after an opt-out, never reopening anything).
-        if (cur.outcome === "ESCALATED" && !late && !facts.optOut && !(cur.state as NegotiationState).suppressed)
-          await enqueue(tx as unknown as DB, runId, cur.id, escalationFollowUp(iv));
+        // Never after an opt-out, never reopening anything. Escalated creators get one courtesy note; a creator who replies
+        // only after the window closed gets one holding note and the manager is told. Confirmed or declined creators get nothing.
+        if (!facts.optOut && !(cur.state as NegotiationState).suppressed) {
+          const intents = cur.outcome === "ESCALATED" ? [escalationFollowUp(iv)] : !cur.outcome || cur.outcome === "NO_RESPONSE" ? lateReply(iv, facts.evidence) : [];
+          for (const i of intents) await enqueue(tx as unknown as DB, runId, cur.id, i);
+        }
       });
       continue;
     }

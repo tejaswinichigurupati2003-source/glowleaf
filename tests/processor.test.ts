@@ -207,3 +207,29 @@ describe("repeat replies after an escalation", () => {
     expect(toCreator()).toHaveLength(before);
   });
 });
+
+describe("late replies after the window closes", () => {
+  it("answers a silent creator's late reply once, tells the manager, and never reopens the outcome", async () => {
+    const runId = await setup(1);
+    await tickRun(db, runId, deps, at(0));
+    await tickRun(db, runId, deps, at(130)); // window closes: NO_RESPONSE, summary sent
+    await tickRun(db, runId, deps, at(131));
+    expect((await db.select().from(schema.runs))[0].status).toBe("completed");
+    const thread = await threadOf(runId, "INV-001");
+    const toCreator = () => mb.sent.filter((s) => s.to === "c0@creators.in");
+    const before = toCreator().length;
+
+    mb.reply(thread, "c0@creators.in", "Sorry, only just saw this. Yes, I accept ₹10,000!", at(200));
+    await tickRun(db, runId, deps, at(201)); // the 24h grace polling of a completed run
+    expect(toCreator()).toHaveLength(before + 1);
+    expect(toCreator()[before].body).toContain("someone will come back to you directly");
+    expect(mb.sent.some((s) => s.subject.startsWith("LATE REPLY [INV-001]"))).toBe(true);
+    expect((await invs(runId))[0].outcome).toBe("NO_RESPONSE"); // never reopened
+
+    mb.reply(thread, "c0@creators.in", "Hello? Did you get my message?", at(210)); // no second note, no loop
+    await tickRun(db, runId, deps, at(211));
+    await tickRun(db, runId, deps, at(211));
+    expect(toCreator()).toHaveLength(before + 1);
+    expect(mb.sent.filter((s) => s.subject.startsWith("LATE REPLY")).length).toBe(1);
+  });
+});
