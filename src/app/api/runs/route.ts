@@ -49,10 +49,10 @@ export async function POST(req: NextRequest) {
     let v = validateWorkbook(raw, { live: mode === "live", maxInvitations: lim.maxInvitations });
     // A script that named no mode and sent only placeholder addresses (the template, example.com) still gets a result:
     // a simulation, which emails nobody. People using the UI are offered the same choice with a button.
-    let fellBack = false, partial = false;
+    let fellBack = false, partial = false, skipped: { sheet: string; row: number; field: string; message: string }[] = [];
     if (!v.ok && scripted) {
       const kept = lenient(v, lim.maxInvitations); // keep the good rows, report the skipped ones as warnings
-      if (kept) { v = kept; partial = true; }
+      if (kept) { skipped = v.errors; v = kept; partial = true; }
       else if (mode === "live" && v.errors.every((e) => e.message.startsWith("Placeholder address"))) {
         mode = "simulation"; fellBack = true;
         v = validateWorkbook(raw, { live: false, maxInvitations: lim.maxInvitations });
@@ -85,12 +85,17 @@ export async function POST(req: NextRequest) {
     const clean = Object.fromEntries(campaigns.map((c) => [c, String(products[c]).trim().slice(0, 120)]));
     const { visitor, cookie } = await ensureVisitor(db, req);
     const run = await createRun(db, { visitorId: visitor.id, mode, fallbackEmail, products: clean, v });
+    // Plain words for whoever (or whatever) is calling, so a partial or simulated result is never mistaken for a full send.
+    const rowsTotal = raw.invitations?.length ?? 0;
+    const message = partial
+      ? `${v.invitations.length} of ${rowsTotal} invitations were accepted. ${skipped.length} problem(s) in your workbook kept the other row(s) from being emailed (see "skipped"). Fix those rows and upload them again. This is a problem in the uploaded data, not a fault in Glowleaf.`
+      : fellBack ? "Placeholder addresses (such as example.com) cannot receive real email, so this ran as a simulation and nothing was sent. Use real addresses to send real emails." : undefined;
     // A trusted client (owner-issued key) can upload and start real outreach in one call; everyone else previews first.
     if (mode === "live" && (form?.get("autostart") === "true" || scripted)) {
       const r = await startLive(db, req, run, visitor.id);
-      return withCookie(json({ status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack, partial: partial || undefined,
+      return withCookie(json({ status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack, partial: partial || undefined, skipped: partial ? skipped : undefined, message,
         detail: r.status === 200 ? r.body : await runDetail(db, run.id), startError: r.status === 200 ? undefined : r.body }, 201), cookie);
     }
-    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack, partial: partial || undefined, detail: await runDetail(db, run.id) }, 201), cookie);
+    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack, partial: partial || undefined, skipped: partial ? skipped : undefined, message, detail: await runDetail(db, run.id) }, 201), cookie);
   });
 }

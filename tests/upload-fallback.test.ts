@@ -30,6 +30,7 @@ describe("placeholder fallback for scripts when live is available", () => {
     const r = await call(await template());
     expect(r.status).toBe(201);
     expect(r.body.fellBackToSimulation).toBe(true);
+    expect(r.body.message).toContain("nothing was sent");
     expect(r.body.detail.run.mode).toBe("simulation");
   });
   it("still refuses placeholders when live is asked for explicitly", async () => {
