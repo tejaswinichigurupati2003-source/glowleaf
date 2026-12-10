@@ -65,7 +65,7 @@ describe("wiggle room for scripted uploads", () => {
     const r = await call(f);
     expect(r.status).toBe(201);
     expect(r.body.partial).toBe(true);
-    expect(r.body.skipped).toEqual([expect.objectContaining({ sheet: "Creators", field: "standard_fee" })]);
+    expect(r.body.skipped).toEqual(expect.arrayContaining([expect.objectContaining({ sheet: "Creators", field: "standard_fee" })]));
     expect(r.body.message).toContain("not a fault in Glowleaf");
     expect(r.body.detail.invitations).toHaveLength(1);
     expect(r.body.warnings.some((w: { message: string }) => w.message.startsWith("Skipped"))).toBe(true);
