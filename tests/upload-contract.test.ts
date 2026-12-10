@@ -49,3 +49,40 @@ describe("upload contract for scripted clients", () => {
     expect((await call(new Blob([]))).status).toBe(422);
   });
 });
+
+async function book(creators: unknown[][], invitations: unknown[][], cHead = ["creator_id", "name", "email", "niche", "standard_fee", "max_fee"]): Promise<Blob> {
+  const wb = new ExcelJS.Workbook();
+  wb.addWorksheet("Creators").addRows([cHead, ...creators]);
+  wb.addWorksheet("Invitations").addRows([["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email"], ...invitations]);
+  return new Blob([await wb.xlsx.writeBuffer()]);
+}
+const good = ["C001", "Riya Kapoor", "riya@brand.in", "Skincare", 10000, 14000];
+const goodInv = ["INV-001", "C001", "Glow", "1 Reel", "2027-12-15", "m@brand.in"];
+
+describe("wiggle room for scripted uploads", () => {
+  it("skips a row with a bad fee, keeps the good ones, and says what it skipped", async () => {
+    const f = await book([good, ["C002", "Bad Fee", "b@brand.in", "Skincare", "ten thousand", 9000]], [goodInv, ["INV-002", "C002", "Glow", "1 Reel", "2027-12-15", "m@brand.in"]]);
+    const r = await call(f);
+    expect(r.status).toBe(201);
+    expect(r.body.partial).toBe(true);
+    expect(r.body.detail.invitations).toHaveLength(1);
+    expect(r.body.warnings.some((w: { message: string }) => w.message.startsWith("Skipped"))).toBe(true);
+  });
+  it("stays strict when a mode is named, and when nothing usable is left", async () => {
+    const f = await book([good, ["C002", "Bad Fee", "b@brand.in", "Skincare", "ten thousand", 9000]], [goodInv, ["INV-002", "C002", "Glow", "1 Reel", "2027-12-15", "m@brand.in"]]);
+    expect((await call(f, { mode: "simulation", fallbackEmail: "me@brand.in" })).status).toBe(422);
+    const none = await book([["C002", "Bad Fee", "b@brand.in", "Skincare", "x", 9000]], [["INV-002", "C002", "Glow", "1 Reel", "2027-12-15", "m@brand.in"]]);
+    expect((await call(none)).status).toBe(422);
+  });
+  it("accepts headers in other case or order, and a missing niche column", async () => {
+    const f = await book([["C001", "Riya Kapoor", 10000, 14000, "riya@brand.in"]], [goodInv], ["Creator ID", "Name", "Standard Fee", "Max-Fee", "EMAIL"]);
+    const r = await call(f, { mode: "simulation", fallbackEmail: "me@brand.in" });
+    expect(r.status).toBe(201);
+  });
+  it("still rejects a workbook missing a required column", async () => {
+    const f = await book([["C001", "Riya Kapoor", "riya@brand.in"]], [goodInv], ["creator_id", "name", "email"]);
+    const r = await call(f);
+    expect(r.status).toBe(422);
+    expect(JSON.stringify(r.body.errors)).toContain("missing column");
+  });
+});

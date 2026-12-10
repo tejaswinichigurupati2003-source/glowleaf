@@ -8,7 +8,7 @@ export type RawRow = Record<string, RawCell>;
 export interface RawWorkbook { creators: RawRow[] | null; invitations: RawRow[] | null; headerErrors: string[] }
 
 export interface ValidationError { sheet: string; row: number; field: string; message: string }
-export interface Creator { id: string; name: string; email: string; niche: string; standardPaise: number; maxPaise: number }
+export interface Creator { row: number; id: string; name: string; email: string; niche: string; standardPaise: number; maxPaise: number }
 export interface Invitation {
   id: string; creatorId: string; campaign: string; deliverables: string; postDeadline: string; managerEmail: string; row: number;
 }
@@ -33,16 +33,20 @@ function cellValue(c: ExcelJS.Cell): RawCell {
 
 function readSheet(ws: ExcelJS.Worksheet | undefined, headers: readonly string[], label: string, headerErrors: string[]): RawRow[] | null {
   if (!ws) { headerErrors.push(`Missing sheet "${label}"`); return null; }
-  const found = headers.map((_, i) => String(ws.getRow(1).getCell(i + 1).value ?? "").trim());
-  if (headers.some((h, i) => found[i] !== h)) {
-    headerErrors.push(`Sheet "${label}" must have headers exactly: ${headers.join(", ")}`);
+  // Header names match regardless of case, spacing or column order, and extra columns are ignored. "niche" is optional.
+  const norm = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const col = new Map<string, number>();
+  ws.getRow(1).eachCell({ includeEmpty: false }, (c, n) => { if (!col.has(norm(c.value))) col.set(norm(c.value), n); });
+  const missing = headers.filter((h) => h !== "niche" && !col.has(h));
+  if (missing.length) {
+    headerErrors.push(`Sheet "${label}" is missing column(s): ${missing.join(", ")}. Expected headers: ${headers.join(", ")}`);
     return null;
   }
   const rows: RawRow[] = [];
   for (let r = 2; r <= ws.rowCount; r++) {
     const row = ws.getRow(r);
     const raw: RawRow = {};
-    headers.forEach((h, i) => { raw[h] = cellValue(row.getCell(i + 1)); });
+    headers.forEach((h) => { raw[h] = col.has(h) ? cellValue(row.getCell(col.get(h)!)) : { value: null, formula: false }; });
     raw.__row = { value: r, formula: false };
     if (headers.some((h) => str(raw[h]) !== "")) rows.push(raw);
   }
@@ -115,7 +119,7 @@ export function validateWorkbook(raw: RawWorkbook, opts: ValidateOptions): Valid
     if (std === null) err("Creators", row, "standard_fee", "Must be a finite positive number.");
     if (max === null) err("Creators", row, "max_fee", "Must be a finite positive number.");
     if (std !== null && max !== null && std > max) err("Creators", row, "standard_fee", "Standard fee must not exceed max_fee.");
-    if (id && name && email && std !== null && max !== null) creators.push({ id, name, email: email.toLowerCase(), niche, standardPaise: std, maxPaise: max });
+    if (id && name && email && std !== null && max !== null) creators.push({ row, id, name, email: email.toLowerCase(), niche, standardPaise: std, maxPaise: max });
   }
 
   const ids = new Set(creators.map((c) => c.id));
@@ -147,4 +151,25 @@ export function validateWorkbook(raw: RawWorkbook, opts: ValidateOptions): Valid
       invitations.push({ id, creatorId, campaign, deliverables, postDeadline: date, managerEmail: manager.toLowerCase(), row });
   }
   return { ok: errors.length === 0, errors, warnings, creators, invitations };
+}
+
+/**
+ * Lenient reading for scripted uploads: skip rows that have a problem (a bad fee, a missing value, an unknown creator,
+ * a duplicate, a placeholder address in a live run) and keep the good ones. Skipped rows come back as warnings so the
+ * caller can report them. Returns null when nothing usable is left, so a wholly broken workbook is still an error.
+ */
+export function lenient(v: ValidationResult, maxInvitations: number): ValidationResult | null {
+  const bad = new Set(v.errors.map((e) => `${e.sheet}:${e.row}`));
+  const seenC = new Set<string>();
+  const creators = v.creators.filter((c) => !bad.has(`Creators:${c.row}`) && !seenC.has(c.id) && seenC.add(c.id));
+  const seenI = new Set<string>();
+  const invitations = v.invitations
+    .filter((i) => !bad.has(`Invitations:${i.row}`) && seenC.has(i.creatorId) && !seenI.has(i.id) && seenI.add(i.id))
+    .slice(0, maxInvitations);
+  if (!invitations.length) return null;
+  const used = new Set(invitations.map((i) => i.creatorId));
+  return {
+    ok: true, creators: creators.filter((c) => used.has(c.id)), invitations,
+    errors: [], warnings: [...v.warnings, ...v.errors.map((e) => ({ ...e, message: `Skipped: ${e.message}` }))],
+  };
 }
