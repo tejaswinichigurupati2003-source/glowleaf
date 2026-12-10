@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     // A client that names no mode is a script: it gets real outreach (and an immediate start) whenever live is available.
     const scripted = !form?.has("mode");
     const live = form?.get("mode") === "live" || (scripted && (await liveReady(db)));
-    const mode = live ? "live" : "simulation";
+    let mode: "live" | "simulation" = live ? "live" : "simulation";
     // A script that sends only the workbook has no uploader email to give. Simulation never sends email, so it gets a
     // placeholder; live runs and the UI always supply a real one.
     const emailField = form?.get("fallbackEmail");
@@ -46,7 +46,14 @@ export async function POST(req: NextRequest) {
     try { raw = await parseWorkbook(Buffer.from(await file.arrayBuffer())); }
     catch { return json({ error: "unreadable", message: "The file could not be read as an .xlsx workbook." }, 422); }
 
-    const v = validateWorkbook(raw, { live: mode === "live", maxInvitations: lim.maxInvitations });
+    let v = validateWorkbook(raw, { live: mode === "live", maxInvitations: lim.maxInvitations });
+    // A script that named no mode and sent only placeholder addresses (the template, example.com) still gets a result:
+    // a simulation, which emails nobody. People using the UI are offered the same choice with a button.
+    let fellBack = false;
+    if (!v.ok && scripted && mode === "live" && v.errors.every((e) => e.message.startsWith("Placeholder address"))) {
+      mode = "simulation"; fellBack = true;
+      v = validateWorkbook(raw, { live: false, maxInvitations: lim.maxInvitations });
+    }
     if (!v.ok) {
       const notification = mode === "live" && fallbackEmail !== "uploader@unspecified.invalid" ? await sendErrorReport(db, fallbackEmail, v.errors) : "skipped_simulation";
       // Source cells for the affected rows so the UI can jump from an error to the record.
@@ -77,9 +84,9 @@ export async function POST(req: NextRequest) {
     // A trusted client (owner-issued key) can upload and start real outreach in one call; everyone else previews first.
     if (mode === "live" && (form?.get("autostart") === "true" || scripted)) {
       const r = await startLive(db, req, run, visitor.id);
-      return withCookie(json({ status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted,
+      return withCookie(json({ status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack,
         detail: r.status === 200 ? r.body : await runDetail(db, run.id), startError: r.status === 200 ? undefined : r.body }, 201), cookie);
     }
-    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, detail: await runDetail(db, run.id) }, 201), cookie);
+    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack, detail: await runDetail(db, run.id) }, 201), cookie);
   });
 }
