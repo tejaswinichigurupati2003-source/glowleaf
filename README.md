@@ -44,7 +44,7 @@ Status key: **Verified** = an automated test exercises the behavior (test file n
 | `example.com` placeholders flagged, not replaced | `PLACEHOLDER` check (warning in simulation, error in live) | `tests/workbook.test.ts`, `tests/upload-fallback.test.ts` | Verified |
 | Bad file: manager told clearly, nothing sent | route returns `{error, message, errors[]}`; error report email in live | `tests/upload-contract.test.ts` | Verified |
 | Offer the standard fee; agree to a higher fee up to the cap; one counter at the cap; polite no after | `decide` in `src/lib/domain/engine.ts` | `tests/engine.test.ts`, `tests/audit.test.ts` | Verified |
-| A deal only after a clear yes to a specific eligible fee | `decide`: `accept` and `state_rate` paths, `REQUEST_COMMITMENT` | `tests/engine.test.ts`; see Partial (1) | Partial |
+| A deal only after a clear yes to a specific eligible fee | `decide`: `accept` and `state_rate` paths, `REQUEST_COMMITMENT` | `tests/engine.test.ts` | Verified |
 | Exclusivity, ad reuse, changed terms, extra charges go to the manager, neither agreed nor refused | `decide` condition branch, `applyReply` escalation packet | `tests/audit.test.ts` (all five condition types), `tests/run.test.ts` | Verified |
 | Unclear reply: ask once, second unclear reply is a no | `clarify` in `engine.ts` | `tests/engine.test.ts` | Verified |
 | One reminder at 60 min, only to creators who never replied; then NO_RESPONSE, no more contact | `applyTimer` | `tests/run.test.ts`, `tests/processor.test.ts` | Verified |
@@ -76,7 +76,7 @@ Status key: **Verified** = an automated test exercises the behavior (test file n
 4. **Hourly live starts are 50, not 2**, and scripted uploads skip bad rows (reported under `skipped`) instead of rejecting the whole file.
 
 **Partial or unverified**
-1. *"Clear yes to a specific fee."* A reply that states a rate **at or below the standard fee** (for example "My rate is ₹9,000") is confirmed at the standard fee without asking the creator to say yes to it. This never exceeds the cap and never pays below what was offered, but the creator did not literally accept that figure. A rate above standard always asks for explicit commitment. Not changed in this audit because the brief does not specify this case.
+1. *"Clear yes to a specific fee."* No longer partial: a stated rate (including one at or below the standard fee) always asks for an explicit yes before anything is confirmed (`tests/engine.test.ts`).
 2. The hourly live-start limit uses the same atomic counter as the daily caps, but there is no dedicated test for it.
 3. Opt-out is detected by the interpreter (Gemini or the simulation stub); the suppression itself is deterministic. If the model misses an unusual phrasing, the creator is treated as an ordinary reply.
 4. The same workbook uploaded twice creates two campaigns, and both invite the same creators. Within a campaign, duplicates are impossible (idempotency keys), but there is no cross-upload "already invited" block, so an evaluator can safely re-run the same sheet.
@@ -89,6 +89,7 @@ Status key: **Verified** = an automated test exercises the behavior (test file n
 |---|---|---|
 | "Yes, I accept ₹10,000." | `CONFIRMED` at ₹10,000, evidence saved | Confirmation to creator |
 | "My rate is ₹12,000." | Offer moves to ₹12,000 | Asks for an explicit yes |
+| "My rate is ₹9,000." (at or below standard) | Offer stays at ₹10,000 | Asks for an explicit yes at ₹10,000 |
 | ...then "Yes" | `CONFIRMED` at ₹12,000 | Confirmation |
 | "Sounds interesting." | One clarification | Asks yes or no |
 | ...second unclear reply | `DECLINED` | Polite close |
@@ -115,7 +116,7 @@ Status key: **Verified** = an automated test exercises the behavior (test file n
 
 ## Test results
 
-Last full run on the deployed commit's source: `npm run typecheck` clean, `npm run lint` clean, `npm test` **107 passed, 0 failed (14 files)**, `npm run build` succeeded, `npm run test:e2e` **11 passed, 0 failed** (Edge; an earlier run on a slow machine failed 1 to 3 tests on a 5-second wait in the test harness itself, which is now 30 seconds). Live checks (real Gmail and Gemini) were done by hand: real sends from a plain upload and from the website, the three-inbox reply tests, and mixed-workbook handling. Not covered by an automated live test: late replies and stall recovery on production.
+Last full run on the deployed commit's source: `npm run typecheck` clean, `npm run lint` clean, `npm test` **108 passed, 0 failed (14 files)**, `npm run build` succeeded, `npm run test:e2e` **11 passed, 0 failed** (Edge; an earlier run on a slow machine failed 1 to 3 tests on a 5-second wait in the test harness itself, which is now 30 seconds). Live checks (real Gmail and Gemini) were done by hand: real sends from a plain upload and from the website, the three-inbox reply tests, and mixed-workbook handling. Not covered by an automated live test: late replies and stall recovery on production.
 
 ## Evaluator demo (simulation, no email sent)
 

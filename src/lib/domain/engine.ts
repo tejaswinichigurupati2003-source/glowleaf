@@ -86,11 +86,12 @@ export function decide(prev: NegotiationState, facts: Facts): Decision {
   if (facts.intent === "state_rate") {
     if (fee === null) return clarify(s);
     if (fee > s.maxPaise) return aboveMax(s);
-    if (fee <= s.standardPaise) return confirm(s, s.standardPaise);
+    // A stated rate is never a yes. At or below standard we still pay the standard fee, so ask for an explicit yes to that.
+    const ask = Math.max(fee, s.standardPaise);
     if (s.responses + 1 > MAX_AUTOMATED_RESPONSES) return escalate(s, "negotiation_limit", LIMIT_Q);
     return {
-      action: { kind: "REQUEST_COMMITMENT", feePaise: fee },
-      state: { ...s, offerPaise: fee, responses: s.responses + 1 },
+      action: { kind: "REQUEST_COMMITMENT", feePaise: ask },
+      state: { ...s, offerPaise: ask, responses: s.responses + 1 },
     };
   }
   return clarify(s);

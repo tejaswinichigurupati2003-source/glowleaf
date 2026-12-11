@@ -16,6 +16,14 @@ describe("negotiation engine", () => {
     expect(d.state.outcome).toBeNull();
     expect(decide(d.state, f({ intent: "accept", feeInr: 12000 })).action).toEqual({ kind: "CONFIRM", feePaise: 1200000 });
   });
+  it("never confirms from a stated rate alone, even one at or below the standard fee", () => {
+    for (const fee of [8000, 10000]) {
+      const d = decide(s0(), f({ intent: "state_rate", feeInr: fee }));
+      expect(d.action).toEqual({ kind: "REQUEST_COMMITMENT", feePaise: 1000000 });
+      expect(d.state.outcome).toBeNull();
+      expect(decide(d.state, f({ intent: "accept" })).action).toEqual({ kind: "CONFIRM", feePaise: 1000000 });
+    }
+  });
   it("clarifies once, then declines", () => {
     const a = decide(s0(), f({ intent: "ambiguous" }));
     expect(a.action.kind).toBe("CLARIFY");
