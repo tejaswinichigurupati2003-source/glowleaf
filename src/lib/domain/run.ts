@@ -30,7 +30,7 @@ const terms = (i: InvView, fee?: number) =>
     ...(fee != null ? [`  Fee: ${inr(fee)}`] : [])].join("\n");
 
 export const subjects = {
-  lateReply: (i: InvView) => `LATE REPLY [${i.inviteId}]`,
+  lateReply: (i: InvView) => `[${i.inviteId}] Late reply from ${i.creatorName}`,
   creator: (i: InvView, s: string) => `[${i.inviteId}] ${s}`,
   /** One subject for the entire creator conversation, so every follow-up stays in the same thread. */
   thread: (i: InvView) => `[${i.inviteId}] Collaboration invitation: ${i.campaign}`,
@@ -124,6 +124,16 @@ The creator has been told someone will come back to them. Please reply to them d
 Warm regards,
 Glowleaf` },
 ];
+
+/**
+ * The creator was never reached (the invitation could not be delivered, or the address bounced) and never replied.
+ * That is a delivery problem, not silence, so the manager decides instead of the invitation becoming NO_RESPONSE.
+ * Shares the escalation key, so an invitation never produces two escalation emails.
+ */
+export const undelivered = (i: InvView, reason: string): Intent => ({
+  purpose: "escalation", kind: "escalation", to: i.managerEmail, key: `${i.inviteId}:escalation`, subject: subjects.escalation(i),
+  body: `Hi,\n\n${i.inviteId} needs your attention. ${reason} The creator has not replied and has not been told anything, so this is not recorded as silence. Automated outreach on this invitation has stopped.\n\n  Creator: ${i.creatorName} (${i.creatorEmail})\n  Campaign: ${i.campaign} (${i.product})\n  Offer: ${inr(i.state.offerPaise)}\n\nThe decision for you: correct the address or contact the creator another way.\n\nWarm regards,\nGlowleaf`,
+});
 
 /** Timer evaluation at a given elapsed time. Reminder only for creators who never replied. */
 export function applyTimer(i: InvView, elapsedMin: number, n = 0): Step {

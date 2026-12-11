@@ -2,14 +2,14 @@ import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { schema, type DB } from "../db/client";
 import { initialState, type NegotiationState } from "../domain/engine";
 import {
-  applyReply, applyTimer, buildSummaries, escalationFollowUp, lateReply, initialOutreach, matchesConversation, stripQuoted, WINDOW_MIN,
+  applyReply, applyTimer, buildSummaries, escalationFollowUp, lateReply, undelivered, initialOutreach, matchesConversation, stripQuoted, WINDOW_MIN,
   type InvView,
 } from "../domain/run";
 import type { ValidationResult } from "../domain/workbook";
 import { AdapterError, type Interpreter, type Mailbox } from "../ports";
 import { enqueue, flushOutbox, recordFailure, resolveFailures, type Quotas } from "./outbox";
 
-const { runs, invitations, messages, outbox, suppressions, events } = schema;
+const { runs, invitations, messages, outbox, suppressions, events, failures } = schema;
 
 export interface Deps { mailbox: Mailbox; interpreter: Interpreter; quotas: Quotas; live: boolean }
 
@@ -100,6 +100,10 @@ export async function tickRun(db: DB, runId: string, d: Deps, now: Date): Promis
       if (pending[0] && elapsed >= WINDOW_MIN && !row.outcome) { // interpretation never succeeded: manager decides
         await escalateUninterpretable(db, run.id, row, pending[0].id);
         continue;
+      }
+      if (elapsed >= WINDOW_MIN && !row.outcome) { // a creator we never reached is not a silent creator
+        const reason = await notReached(db, row);
+        if (reason) { await escalateUndelivered(db, run.id, row, reason, now); continue; }
       }
       const step = applyTimer(view(row), elapsed);
       if (step.state === (row.state as NegotiationState) && !step.reminderSent) continue;
@@ -204,6 +208,26 @@ async function escalateUninterpretable(db: DB, runId: string, row: typeof invita
       .where(eq(invitations.id, row.id));
     await tx.update(messages).set({ processedAt: new Date(), decision: { uninterpretable: true } }).where(eq(messages.id, messageId));
     for (const i of step.intents) await enqueue(tx as unknown as DB, runId, row.id, i);
+  });
+}
+
+/** Why this creator was never reached, or null when they were (so a missing reply really is silence). */
+async function notReached(db: DB, row: typeof invitations.$inferSelect): Promise<string | null> {
+  if (row.hasReplied || (row.state as NegotiationState).suppressed) return null;
+  if (!row.gmailThreadId) return "The invitation could not be delivered to the creator.";
+  const open = await db.select().from(failures).where(and(eq(failures.invitationId, row.id), eq(failures.operation, "delivery"), isNull(failures.resolvedAt))).limit(1);
+  return open[0] ? "The invitation bounced, so the creator's address looks wrong." : null;
+}
+
+async function escalateUndelivered(db: DB, runId: string, row: typeof invitations.$inferSelect, reason: string, now: Date) {
+  const state = { ...(row.state as NegotiationState), outcome: "ESCALATED" as const };
+  await db.transaction(async (tx) => {
+    const upd = await tx.update(invitations).set({ state, outcome: "ESCALATED", stage: "FINAL", nextAction: "Manager review requested: creator could not be reached", version: row.version + 1, updatedAt: now })
+      .where(and(eq(invitations.id, row.id), eq(invitations.version, row.version))).returning({ id: invitations.id });
+    if (!upd.length) return; // changed concurrently; the next cycle re-evaluates
+    await tx.update(outbox).set({ status: "cancelled", lastError: "Escalated: creator could not be reached" })
+      .where(and(eq(outbox.invitationId, row.id), eq(outbox.purpose, "creator"), inArray(outbox.status, ["pending", "quota_blocked"])));
+    await enqueue(tx as unknown as DB, runId, row.id, undelivered(view({ ...row, state }), reason));
   });
 }
 

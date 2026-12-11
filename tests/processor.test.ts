@@ -223,13 +223,13 @@ describe("late replies after the window closes", () => {
     await tickRun(db, runId, deps, at(201)); // the 24h grace polling of a completed run
     expect(toCreator()).toHaveLength(before + 1);
     expect(toCreator()[before].body).toContain("someone will come back to you directly");
-    expect(mb.sent.some((s) => s.subject.startsWith("LATE REPLY [INV-001]"))).toBe(true);
+    expect(mb.sent.some((s) => s.subject.startsWith("[INV-001] Late reply"))).toBe(true);
     expect((await invs(runId))[0].outcome).toBe("NO_RESPONSE"); // never reopened
 
     mb.reply(thread, "c0@creators.in", "Hello? Did you get my message?", at(210)); // no second note, no loop
     await tickRun(db, runId, deps, at(211));
     await tickRun(db, runId, deps, at(211));
     expect(toCreator()).toHaveLength(before + 1);
-    expect(mb.sent.filter((s) => s.subject.startsWith("LATE REPLY")).length).toBe(1);
+    expect(mb.sent.filter((s) => s.subject.includes("Late reply from")).length).toBe(1);
   });
 });
