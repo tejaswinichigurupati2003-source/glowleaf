@@ -8,7 +8,6 @@ async function makeRun(page: import("@playwright/test").Page) {
   wb.addWorksheet("Creators").addRows([["creator_id", "name", "email", "niche", "standard_fee", "max_fee"], ["C001", "Riya", "riya@creators.in", "x", 10000, 14000]]);
   wb.addWorksheet("Invitations").addRows([["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email"], ["INV-001", "C001", "Owner Test Campaign", "1 Reel", "2030-12-15", "m@brand.in"]]);
   await page.goto("/");
-  await page.getByTestId("email").fill("owner@brand.in");
   await page.getByTestId("file").setInputFiles({ name: "r.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from(await wb.xlsx.writeBuffer()) });
   await page.getByRole("button", { name: "Upload and validate" }).click();
   await page.getByTestId("product").fill("Owner Product");

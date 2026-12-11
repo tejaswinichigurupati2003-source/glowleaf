@@ -11,7 +11,7 @@ Credential-independent work (engine, workbook validation, simulation, UI) runs w
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Google AI Studio | Production | Live only |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Existing Google Cloud OAuth client | Production | Live only |
 | `GOOGLE_REDIRECT_URI` | `<APP_URL>/api/owner/gmail/callback` | Production | Live only |
-| `GMAIL_EXPECTED_SENDER_EMAIL` | The mailbox that must be connected | Production | Live only |
+| `GMAIL_EXPECTED_SENDER_EMAIL` | The one mailbox every creator, manager and report email is sent from. The app refuses to send from any other connected account, and error reports default to it | Production | Live only |
 | `TOKEN_ENCRYPTION_KEY` | `openssl rand -base64 32` | Production | Live only |
 | `SESSION_SECRET` | `openssl rand -base64 32` | All | Yes |
 | `OWNER_SETUP_SECRET` | Any long random string | Production | Live only |

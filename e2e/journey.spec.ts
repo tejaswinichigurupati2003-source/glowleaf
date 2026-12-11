@@ -18,7 +18,6 @@ async function workbook(opts: { badCreatorRef?: boolean } = {}) {
 
 async function upload(page: Page, buffer: Buffer) {
   await page.goto("/");
-  await page.getByTestId("email").fill("owner@brand.in");
   await page.getByTestId("file").setInputFiles({ name: "roster.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
   await page.getByRole("button", { name: "Upload and validate" }).click();
 }
@@ -95,7 +94,6 @@ test("invalid workbook shows errors, jumps to the row, and creates no run", asyn
 test("live mode rejects placeholder addresses and live start is disabled when not configured", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "live", exact: true }).click();
-  await page.getByTestId("email").fill("owner@brand.in");
   const wb = new ExcelJS.Workbook();
   wb.addWorksheet("Creators").addRows([["creator_id", "name", "email", "niche", "standard_fee", "max_fee"], ["C001", "R", "r@example.com", "x", 1000, 2000]]);
   wb.addWorksheet("Invitations").addRows([["invite_id", "creator_id", "campaign", "deliverables", "post_deadline", "manager_email"], ["INV-001", "C001", "G", "x", "2030-01-01", "m@example.com"]]);
@@ -153,7 +151,6 @@ test("landing explains the product and the sample workbook runs a simulation in 
   await expect(page.getByText("INV-001 | CONFIRMED | 12000")).toBeVisible();
   await page.getByRole("button", { name: "Use sample workbook" }).click();
   await expect(page.getByText("Sample workbook loaded")).toBeVisible();
-  await page.getByTestId("email").fill("owner@brand.in");
   await page.getByRole("button", { name: "Validate and preview" }).click();
   await expect(page.getByTestId("preview")).toBeVisible();
   await expect(page.getByTestId("exposure")).toHaveText("₹49,000");

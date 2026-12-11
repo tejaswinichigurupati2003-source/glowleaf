@@ -36,7 +36,9 @@ export async function POST(req: NextRequest) {
     // A script that sends only the workbook has no uploader email to give. Simulation never sends email, so it gets a
     // placeholder; live runs and the UI always supply a real one.
     const emailField = form?.get("fallbackEmail");
-    const fallbackEmail = emailField == null ? "uploader@unspecified.invalid" : String(emailField ?? "").trim();
+    // Everything is sent from the one configured mailbox. With no uploader address given, reports go to that mailbox (scripts get none).
+    const sender = process.env.GMAIL_EXPECTED_SENDER_EMAIL?.trim();
+    const fallbackEmail = emailField == null ? (scripted || !sender ? "uploader@unspecified.invalid" : sender) : String(emailField ?? "").trim();
     if (!(file instanceof File)) return json({ error: "missing_file", message: "Choose an .xlsx workbook." }, 400);
     if (!EMAIL.test(fallbackEmail)) return json({ error: "bad_email", message: "Enter a valid uploader email for reports." }, 400);
     if (file.size > lim.maxUploadBytes) return json({ error: "too_large", message: `File exceeds ${lim.maxUploadBytes} bytes.` }, 413);

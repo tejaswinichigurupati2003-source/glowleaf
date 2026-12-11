@@ -7,7 +7,7 @@ import { ActionButton, Banner } from "./ui";
 interface Invalid { errors: ValidationError[]; context: Record<string, string[]>; notification?: string }
 
 const NOTIFY: Record<string, string> = {
-  sent: "An error report was emailed to the uploader.",
+  sent: "An error report was emailed to the account owner.",
   failed: "The error report email could not be sent. Review the errors below.",
   unavailable: "The error report email was not sent because Gmail is not connected.",
   quota_blocked: "The error report email was not sent because the daily report limit was reached.",
@@ -16,7 +16,6 @@ const NOTIFY: Record<string, string> = {
 
 export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; onCreated: (d: RunDetail) => void }) {
   const [file, setFile] = useState<File | null>(null);
-  const [email, setEmail] = useState("");
   const [campaigns, setCampaigns] = useState<string[] | null>(null);
   const [products, setProducts] = useState<Record<string, string>>({});
   const [invalid, setInvalid] = useState<Invalid | null>(null);
@@ -32,7 +31,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
     dt.items.add(f);
     if (fileRef.current) fileRef.current.files = dt.files;
     setFile(f); setInvalid(null); setCampaigns(["Glow Serum Launch"]); setProducts({ "Glow Serum Launch": "Glow Serum" });
-    setMessage("Sample workbook loaded. Add your email and validate. Simulation mode never sends email.");
+    setMessage("Sample workbook loaded. Validate it to preview. Simulation mode never sends email.");
   }
 
   async function submit(asMode: "simulation" | "live" = mode) {
@@ -40,7 +39,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
     if (!file) return setMessage("Choose an .xlsx workbook.");
     if (file.size > 4 * 1024 * 1024) return setMessage("This file is larger than the 4 MB upload limit. Remove unused rows or images and try again.");
     const form = new FormData();
-    form.set("file", file); form.set("fallbackEmail", email); form.set("mode", asMode); form.set("products", JSON.stringify(products));
+    form.set("file", file); form.set("mode", asMode); form.set("products", JSON.stringify(products));
     try {
       const r = await api<{ status: string; campaigns?: string[]; detail?: RunDetail }>("/api/runs", { method: "POST", form });
       if (r.status === "needs_products") { const cs = r.campaigns ?? []; setCampaigns(cs); setProducts((p) => Object.fromEntries(cs.map((c) => [c, p[c] || c]))); setMessage("Confirm the product name for each campaign to continue."); return; }
@@ -76,10 +75,6 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
             <span className="mono text-[11px] uppercase text-muted">Workbook (.xlsx)</span>
             <input ref={fileRef} data-testid="file" type="file" accept=".xlsx" className="input mt-1" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setCampaigns(null); setInvalid(null); }} />
           </label>
-          <label className="block">
-            <span className="mono text-[11px] uppercase text-muted">Uploader / report email</span>
-            <input data-testid="email" type="email" className="input mt-1" placeholder="you@brand.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
           {campaigns && campaigns.map((c) => (
             <label key={c} className="block md:col-span-2">
               <span className="mono text-[11px] uppercase text-muted">Product for campaign “{c}”</span>
@@ -88,7 +83,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
-          <ActionButton primary onAction={() => submit()} pendingLabel="Validating…" disabled={!file || !email || !productsReady}>
+          <ActionButton primary onAction={() => submit()} pendingLabel="Validating…" disabled={!file || !productsReady}>
             {campaigns ? "Validate and preview" : "Upload and validate"}
           </ActionButton>
           <ActionButton onAction={loadSample} pendingLabel="Loading…">Use sample workbook</ActionButton>
