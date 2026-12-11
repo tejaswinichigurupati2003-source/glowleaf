@@ -189,6 +189,9 @@ test("home shows every campaign's performance and opens a campaign from its card
   await page.getByTestId("campaign-card").click();
   await expect(page.getByTestId("run-status")).toHaveText("running");
   await expect(page.getByTestId("counter-CONFIRMED")).toContainText("1");
+  await page.getByRole("button", { name: "Glowleaf home" }).click(); // the logo returns to the main screen from a campaign
+  await expect(page.getByTestId("overview")).toBeVisible();
+  await expect(page.getByTestId("run-status")).toHaveCount(0);
 });
 
 test("a second browser opens the same campaigns through a one-time device link", async ({ page, browser }) => {

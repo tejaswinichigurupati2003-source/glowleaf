@@ -97,9 +97,9 @@ export function Workspace() {
     <div className="min-h-screen bg-section">
       <header className="sticky top-0 z-10 border-b border-line bg-canvas/90 backdrop-blur">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5 text-copper"><Pixel name="leaf" size={22} />
+          <button type="button" aria-label="Glowleaf home" className="flex items-center gap-2.5 text-copper" onClick={() => { setActiveId(null); setDetail(null); window.scrollTo({ top: 0 }); }}><Pixel name="leaf" size={22} />
             <span className="font-[family-name:var(--font-heading)] text-3xl font-semibold leading-none tracking-tight text-ink">glowleaf<span className="text-copper">.</span></span>
-            <span className="mono hidden text-[11px] uppercase tracking-wider text-muted sm:inline">Creator operations</span></div>
+            <span className="mono hidden text-[11px] uppercase tracking-wider text-muted sm:inline">Creator operations</span></button>
           <div role="group" aria-label="Mode for new uploads" className="ml-auto flex overflow-hidden rounded-full border border-line-strong bg-canvas p-0.5">
             {(["simulation", "live"] as const).map((m) => (
               <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
