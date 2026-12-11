@@ -80,7 +80,8 @@ export async function POST(req: NextRequest) {
     // The workbook has no product column. A script that sends no `products` field at all gets the campaign name as the
     // product in simulation, so scripted inputs complete. The UI always sends the field, so people are still asked, and
     // live outreach always requires an explicit product because real emails mention it.
-    const defaulted = missing.length > 0 && !form?.has("products");
+    const autostart = form?.get("autostart") === "true" && mode === "live";
+    const defaulted = missing.length > 0 && (!form?.has("products") || autostart); // a start-immediately upload cannot stop to ask
     if (defaulted) { products = { ...products, ...Object.fromEntries(missing.map((c) => [c, c])) }; missing = []; }
     if (missing.length) return json({ status: "needs_products", campaigns, missing, warnings: v.warnings });
 

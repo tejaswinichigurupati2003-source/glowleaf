@@ -88,3 +88,14 @@ describe("wiggle room for scripted uploads", () => {
     expect(JSON.stringify(r.body.errors)).toContain("missing column");
   });
 });
+
+describe("website live uploads start immediately", () => {
+  it("does not stop to ask for a product, and explains when sending cannot start", async () => {
+    const f = await book([good], [goodInv]);
+    const r = await call(f, { mode: "live", autostart: "true", products: "{}" });
+    expect(r.status).toBe(201); // the run is saved
+    expect(r.body.productDefaulted).toBe(true);
+    expect(r.body.startError.error).toBe("live_unavailable"); // no Gmail in the test database
+    expect(r.body.status).toBe("preview");
+  });
+});

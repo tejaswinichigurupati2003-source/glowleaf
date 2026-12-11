@@ -40,9 +40,11 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
     if (file.size > 4 * 1024 * 1024) return setMessage("This file is larger than the 4 MB upload limit. Remove unused rows or images and try again.");
     const form = new FormData();
     form.set("file", file); form.set("mode", asMode); form.set("products", JSON.stringify(products));
+    if (asMode === "live") form.set("autostart", "true"); // a valid live upload starts sending straight away
     try {
-      const r = await api<{ status: string; campaigns?: string[]; detail?: RunDetail }>("/api/runs", { method: "POST", form });
+      const r = await api<{ status: string; campaigns?: string[]; detail?: RunDetail; startError?: { message?: string } }>("/api/runs", { method: "POST", form });
       if (r.status === "needs_products") { const cs = r.campaigns ?? []; setCampaigns(cs); setProducts((p) => Object.fromEntries(cs.map((c) => [c, p[c] || c]))); setMessage("Confirm the product name for each campaign to continue."); return; }
+      if (r.startError?.message) setMessage(`Your workbook is valid, but sending did not start: ${r.startError.message}`);
       if (r.detail) onCreated(r.detail);
     } catch (e) {
       const err = e as ApiError;
@@ -68,7 +70,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
       <div className="card">
         <div className="grid-accent border-b border-line px-4 py-3">
           <h2 id="upload-h" className="font-[family-name:var(--font-heading)] text-2xl font-semibold">New campaign upload</h2>
-          <p className="text-muted">Uploading validates and previews only. Nothing is sent until you start the run.</p>
+          <p className="text-muted">In Live mode a valid upload starts sending right away. Simulation previews first and never sends email.</p>
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-2">
           <label className="block">
