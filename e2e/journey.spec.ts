@@ -18,6 +18,7 @@ async function workbook(opts: { badCreatorRef?: boolean } = {}) {
 
 async function upload(page: Page, buffer: Buffer) {
   await page.goto("/");
+  await expect(page.getByText("Mode: simulation")).toBeVisible(); // tests run with live unavailable; wait for the status check to settle the default
   await page.getByTestId("file").setInputFiles({ name: "roster.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
   await page.getByRole("button", { name: "Upload and validate" }).click();
 }
@@ -93,6 +94,7 @@ test("invalid workbook shows errors, jumps to the row, and creates no run", asyn
 
 test("live mode rejects placeholder addresses and live start is disabled when not configured", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByText("Mode: simulation")).toBeVisible(); // tests run with live unavailable; wait for the status check to settle the default
   await page.getByRole("button", { name: "live", exact: true }).click();
   const wb = new ExcelJS.Workbook();
   wb.addWorksheet("Creators").addRows([["creator_id", "name", "email", "niche", "standard_fee", "max_fee"], ["C001", "R", "r@example.com", "x", 1000, 2000]]);
@@ -145,6 +147,7 @@ test("another visitor cannot open someone else's run", async ({ page, browser })
 
 test("landing explains the product and the sample workbook runs a simulation in two clicks", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByText("Mode: simulation")).toBeVisible(); // tests run with live unavailable; wait for the status check to settle the default
   await expect(page.getByRole("heading", { level: 1 })).toContainText("two hours");
   await expect(page.getByRole("heading", { name: "How it works" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Built-in guardrails" })).toBeVisible();

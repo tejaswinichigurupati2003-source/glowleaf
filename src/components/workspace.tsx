@@ -31,7 +31,7 @@ export function Workspace() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [detail, setDetail] = useState<RunDetail | null>(null);
   const [picked, setMode] = useState<"simulation" | "live" | null>(null);
-  const mode: "simulation" | "live" = picked ?? (site?.liveEnabled ? "live" : "simulation"); // real outreach is the default whenever it is available
+  const mode: "simulation" | "live" = picked ?? (site && !site.liveEnabled ? "simulation" : "live"); // Live is the default, even before the status check returns, unless it says live is unavailable
   const [notice, setNotice] = useState<{ tone: "bad" | "warn" | "info"; text: string } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -101,7 +101,7 @@ export function Workspace() {
             <span className="font-[family-name:var(--font-heading)] text-3xl font-semibold leading-none tracking-tight text-ink">glowleaf<span className="text-copper">.</span></span>
             <span className="mono hidden text-[11px] uppercase tracking-wider text-muted sm:inline">Creator operations</span></button>
           <div role="group" aria-label="Mode for new uploads" className="ml-auto flex overflow-hidden rounded-full border border-line-strong bg-canvas p-0.5">
-            {(["simulation", "live"] as const).map((m) => (
+            {(["live", "simulation"] as const).map((m) => (
               <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
                 className={`mono rounded-full px-4 py-1.5 text-[11px] uppercase tracking-wide ${mode === m ? "bg-accent text-accent-ink" : "bg-transparent text-muted hover:text-ink"}`}>{m}</button>
             ))}
