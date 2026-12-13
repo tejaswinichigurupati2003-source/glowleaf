@@ -24,7 +24,12 @@ export async function GET(req: NextRequest) {
 
 /** Upload + validate. Creates a run record only when valid and every campaign has a product. Never sends creator email. */
 export async function POST(req: NextRequest) {
-  if (!sameOrigin(req)) return json({ error: "bad_origin" }, 403);
+  // Every refused upload is logged with its reason, so it shows up in Vercel logs (search "upload-rejected").
+  const refuse = (body: { error: string; message?: string; errors?: { sheet: string; row: number; field: string; message: string }[] }, status: number, file?: File | null) => {
+    console.warn("upload-rejected", JSON.stringify({ status, error: body.error, message: body.message, problems: body.errors?.slice(0, 8).map((e) => `${e.sheet} r${e.row} ${e.field}: ${e.message}`), file: file ? { name: file.name, bytes: file.size } : null, contentType: req.headers.get("content-type"), origin: req.headers.get("origin"), ua: req.headers.get("user-agent")?.slice(0, 80) }));
+    return json(body, status);
+  };
+  if (!sameOrigin(req)) return refuse({ error: "bad_origin", message: "Cross-site request refused." }, 403);
   return handle(async (db) => {
     const lim = limits();
     const form = await req.formData().catch(() => null);
@@ -39,14 +44,14 @@ export async function POST(req: NextRequest) {
     // Everything is sent from the one configured mailbox. With no uploader address given, reports go to that mailbox (scripts get none).
     const sender = process.env.GMAIL_EXPECTED_SENDER_EMAIL?.trim();
     const fallbackEmail = emailField == null ? (scripted || !sender ? "uploader@unspecified.invalid" : sender) : String(emailField ?? "").trim();
-    if (!(file instanceof File)) return json({ error: "missing_file", message: "Choose an .xlsx workbook." }, 400);
-    if (!EMAIL.test(fallbackEmail)) return json({ error: "bad_email", message: "Enter a valid uploader email for reports." }, 400);
-    if (file.size > lim.maxUploadBytes) return json({ error: "too_large", message: `File exceeds ${lim.maxUploadBytes} bytes.` }, 413);
-    if (!/\.xlsx$/i.test(file.name)) return json({ error: "bad_type", message: "Only .xlsx workbooks are accepted." }, 415);
+    if (!(file instanceof File)) return refuse({ error: "missing_file", message: "No file field named \"file\" in a multipart/form-data upload." }, 400);
+    if (!EMAIL.test(fallbackEmail)) return refuse({ error: "bad_email", message: "Enter a valid uploader email for reports." }, 400, file);
+    if (file.size > lim.maxUploadBytes) return refuse({ error: "too_large", message: `File exceeds ${lim.maxUploadBytes} bytes.` }, 413, file);
+    if (!/\.xlsx$/i.test(file.name)) return refuse({ error: "bad_type", message: "Only .xlsx workbooks are accepted." }, 415, file);
 
     let raw;
     try { raw = await parseWorkbook(Buffer.from(await file.arrayBuffer())); }
-    catch { return json({ error: "unreadable", message: "The file could not be read as an .xlsx workbook." }, 422); }
+    catch { return refuse({ error: "unreadable", message: "The file could not be read as an .xlsx workbook." }, 422, file); }
 
     let v = validateWorkbook(raw, { live: mode === "live", maxInvitations: lim.maxInvitations });
     // A script that named no mode and sent only placeholder addresses (the template, example.com) still gets a result:
@@ -71,6 +76,7 @@ export async function POST(req: NextRequest) {
             context[`${sheet}:${n}`] = Object.entries(r).filter(([k]) => k !== "__row").map(([, c]) => String(c.value ?? ""));
         }
       }
+      console.warn("upload-rejected", JSON.stringify({ status: 422, error: "invalid_workbook", file: { name: file.name, bytes: file.size }, mode, problems: v.errors.slice(0, 8).map((e) => `${e.sheet} r${e.row} ${e.field}: ${e.message}`) }));
       return json({ error: "invalid_workbook", errors: v.errors, warnings: v.warnings, notification, context }, 422);
     }
     const campaigns = [...new Set(v.invitations.map((i) => i.campaign))];
