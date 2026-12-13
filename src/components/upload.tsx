@@ -70,7 +70,7 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
       <div className="card">
         <div className="grid-accent border-b border-line px-4 py-3">
           <h2 id="upload-h" className="font-[family-name:var(--font-heading)] text-2xl font-semibold">New campaign upload</h2>
-          <p className="text-muted">In Live mode a valid upload starts sending right away. Simulation previews first and never sends email.</p>
+          <p className="text-muted">{mode === "live" ? "A valid upload starts sending right away." : "Live is unavailable, so uploads preview first and never send email."}</p>
         </div>
         <div className="grid gap-4 p-4 md:grid-cols-2">
           <label className="block">
@@ -90,7 +90,6 @@ export function UploadPanel({ mode, onCreated }: { mode: "simulation" | "live"; 
           </ActionButton>
           <ActionButton onAction={loadSample} pendingLabel="Loading…">Use sample workbook</ActionButton>
           <a className="text-accent underline" href="/api/template" download>Download template</a>
-          {invalid && mode === "live" && <ActionButton onAction={() => submit("simulation")} pendingLabel="Validating…" disabled={!file}>Run as a simulation instead</ActionButton>}
           <span className="mono ml-auto text-[11px] uppercase text-muted">Mode: {mode}</span>
         </div>
       </div>

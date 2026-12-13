@@ -100,12 +100,13 @@ export function Workspace() {
           <button type="button" aria-label="Glowleaf home" className="flex items-center gap-2.5 text-copper" onClick={() => { setActiveId(null); setDetail(null); window.scrollTo({ top: 0 }); }}><Pixel name="leaf" size={22} />
             <span className="font-[family-name:var(--font-heading)] text-3xl font-semibold leading-none tracking-tight text-ink">glowleaf<span className="text-copper">.</span></span>
             <span className="mono hidden text-[11px] uppercase tracking-wider text-muted sm:inline">Creator operations</span></button>
-          <div role="group" aria-label="Mode for new uploads" className="ml-auto flex overflow-hidden rounded-full border border-line-strong bg-canvas p-0.5">
+          {site?.liveEnabled && <span className="mono ml-auto rounded-full bg-accent px-4 py-1.5 text-[11px] uppercase tracking-wide text-accent-ink">live</span>}
+          {site && !site.liveEnabled && <div role="group" aria-label="Mode for new uploads" className="ml-auto flex overflow-hidden rounded-full border border-line-strong bg-canvas p-0.5">
             {(["live", "simulation"] as const).map((m) => (
               <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
                 className={`mono rounded-full px-4 py-1.5 text-[11px] uppercase tracking-wide ${mode === m ? "bg-accent text-accent-ink" : "bg-transparent text-muted hover:text-ink"}`}>{m}</button>
             ))}
-          </div>
+          </div>}
           {openView && !owner && <span className="mono hidden items-center gap-1.5 rounded-full border border-line px-3 py-1 text-[11px] uppercase text-muted md:inline-flex" data-testid="open-view"><Pixel name="shield" size={12} />Open view · all campaigns · read-only</span>}
           <OwnerControl owner={owner} onChange={() => { setActiveId(null); setDetail(null); loadRuns(); }} />
           <DeviceLink />

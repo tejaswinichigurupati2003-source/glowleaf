@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, vi } from "vitest";
 import { NextRequest } from "next/server";
 import ExcelJS from "exceljs";
 
-// With live available, a script that names no mode and sends placeholder addresses falls back to a simulation.
+// With live available there is no simulation: placeholder addresses get a clear error, whatever mode the caller names.
 vi.mock("@/lib/server/liveStart", async (orig) => ({ ...(await orig<typeof import("@/lib/server/liveStart")>()), liveReady: async () => true }));
 // The upload endpoint's contract for scripts and graders, run against the real route on an embedded database.
 let POST: (req: NextRequest) => Promise<Response>;
@@ -25,16 +25,28 @@ const call = async (file: Blob | null, fields: Record<string, string> = {}, name
   return { status: r.status, body: await r.json() };
 };
 
-describe("placeholder fallback for scripts when live is available", () => {
-  it("returns a simulation instead of an error", async () => {
+describe("no simulation while live is available", () => {
+  it("refuses placeholder-only uploads with a clear error and creates no run", async () => {
     const r = await call(await template());
-    expect(r.status).toBe(201);
-    expect(r.body.fellBackToSimulation).toBe(true);
-    expect(r.body.message).toContain("nothing was sent");
-    expect(r.body.detail.run.mode).toBe("simulation");
-  });
-  it("still refuses placeholders when live is asked for explicitly", async () => {
-    const r = await call(await template(), { mode: "live", fallbackEmail: "me@brand.in", products: JSON.stringify({ "Glow Serum Launch": "Glow Serum" }) });
     expect(r.status).toBe(422);
+    expect(r.body.errors.some((e: { message: string }) => e.message.startsWith("Placeholder address"))).toBe(true);
+    expect(r.body.fellBackToSimulation).toBeUndefined();
+  });
+  it("ignores a simulation mode field: the upload is still treated as live", async () => {
+    const r = await call(await template(), { mode: "simulation" });
+    expect(r.status).toBe(422); // live validation applied, so the placeholder addresses are refused
+  });
+});
+
+describe("script-friendly upload contract", () => {
+  it("accepts any file field name, exposes the same POST at /api/upload, and reports ok and creator_emails_sent", async () => {
+    const f = new FormData(); f.set("workbook", await template(), "roster.xlsx");
+    const { POST: viaAlias } = await import("../src/app/api/upload/route");
+    const r = await viaAlias(new NextRequest("https://app.example/api/upload", { method: "POST", body: f }));
+    const body = await r.json();
+    expect(r.status).toBe(422); // read the file (so not missing_file) and refused the placeholder addresses
+    expect(body.error).toBe("invalid_workbook");
+    expect(body.ok).toBe(false);
+    expect(body.creator_emails_sent).toBe(0);
   });
 });

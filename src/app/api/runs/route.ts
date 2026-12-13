@@ -27,17 +27,19 @@ export async function POST(req: NextRequest) {
   // Every refused upload is logged with its reason, so it shows up in Vercel logs (search "upload-rejected").
   const refuse = (body: { error: string; message?: string; errors?: { sheet: string; row: number; field: string; message: string }[] }, status: number, file?: File | null) => {
     console.warn("upload-rejected", JSON.stringify({ status, error: body.error, message: body.message, problems: body.errors?.slice(0, 8).map((e) => `${e.sheet} r${e.row} ${e.field}: ${e.message}`), file: file ? { name: file.name, bytes: file.size } : null, contentType: req.headers.get("content-type"), origin: req.headers.get("origin"), ua: req.headers.get("user-agent")?.slice(0, 80) }));
-    return json(body, status);
+    return json({ ok: false, creator_emails_sent: 0, ...body }, status);
   };
   if (!sameOrigin(req)) return refuse({ error: "bad_origin", message: "Cross-site request refused." }, 403);
   return handle(async (db) => {
     const lim = limits();
     const form = await req.formData().catch(() => null);
-    const file = form?.get("file");
+    // The field is named "file", but a script that calls it "workbook" or "roster" is still understood.
+    const file = form?.get("file") ?? [...(form?.values() ?? [])].find((x) => x instanceof File);
     // A client that names no mode is a script: it gets real outreach (and an immediate start) whenever live is available.
     const scripted = !form?.has("mode");
-    const live = form?.get("mode") === "live" || (scripted && (await liveReady(db)));
-    let mode: "live" | "simulation" = live ? "live" : "simulation";
+    // While live is available every upload is live: a mode field of "simulation" is ignored, so nothing can be left unsent by mistake.
+    const live = form?.get("mode") === "live" || (await liveReady(db));
+    const mode: "live" | "simulation" = live ? "live" : "simulation";
     // A script that sends only the workbook has no uploader email to give. Simulation never sends email, so it gets a
     // placeholder; live runs and the UI always supply a real one.
     const emailField = form?.get("fallbackEmail");
@@ -54,16 +56,10 @@ export async function POST(req: NextRequest) {
     catch { return refuse({ error: "unreadable", message: "The file could not be read as an .xlsx workbook." }, 422, file); }
 
     let v = validateWorkbook(raw, { live: mode === "live", maxInvitations: lim.maxInvitations });
-    // A script that named no mode and sent only placeholder addresses (the template, example.com) still gets a result:
-    // a simulation, which emails nobody. People using the UI are offered the same choice with a button.
-    let fellBack = false, partial = false, skipped: { sheet: string; row: number; field: string; message: string }[] = [];
+        let partial = false, skipped: { sheet: string; row: number; field: string; message: string }[] = [];
     if (!v.ok && scripted) {
       const kept = lenient(v, lim.maxInvitations); // keep the good rows, report the skipped ones as warnings
       if (kept) { skipped = v.errors; v = kept; partial = true; }
-      else if (mode === "live" && v.errors.every((e) => e.message.startsWith("Placeholder address"))) {
-        mode = "simulation"; fellBack = true;
-        v = validateWorkbook(raw, { live: false, maxInvitations: lim.maxInvitations });
-      }
     }
     if (!v.ok) {
       const notification = mode === "live" && fallbackEmail !== "uploader@unspecified.invalid" ? await sendErrorReport(db, fallbackEmail, v.errors) : "skipped_simulation";
@@ -77,7 +73,7 @@ export async function POST(req: NextRequest) {
         }
       }
       console.warn("upload-rejected", JSON.stringify({ status: 422, error: "invalid_workbook", file: { name: file.name, bytes: file.size }, mode, problems: v.errors.slice(0, 8).map((e) => `${e.sheet} r${e.row} ${e.field}: ${e.message}`) }));
-      return json({ error: "invalid_workbook", errors: v.errors, warnings: v.warnings, notification, context }, 422);
+      return json({ ok: false, creator_emails_sent: 0, error: "invalid_workbook", errors: v.errors, warnings: v.warnings, notification, context }, 422);
     }
     const campaigns = [...new Set(v.invitations.map((i) => i.campaign))];
     let products: Record<string, string> = {};
@@ -98,13 +94,13 @@ export async function POST(req: NextRequest) {
     const rowsTotal = raw.invitations?.length ?? 0;
     const message = partial
       ? `${v.invitations.length} of ${rowsTotal} invitations were accepted. ${skipped.length} problem(s) in your workbook kept the other row(s) from being emailed (see "skipped"). Fix those rows and upload them again. This is a problem in the uploaded data, not a fault in Glowleaf.`
-      : fellBack ? "Placeholder addresses (such as example.com) cannot receive real email, so this ran as a simulation and nothing was sent. Use real addresses to send real emails." : undefined;
+      : undefined;
     // A trusted client (owner-issued key) can upload and start real outreach in one call; everyone else previews first.
     if (mode === "live" && (form?.get("autostart") === "true" || scripted)) {
       const r = await startLive(db, req, run, visitor.id);
-      return withCookie(json({ status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack, partial: partial || undefined, skipped: partial ? skipped : undefined, message,
+      return withCookie(json({ ok: true, status: r.status === 200 ? "started" : "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, partial: partial || undefined, skipped: partial ? skipped : undefined, message,
         detail: r.status === 200 ? r.body : await runDetail(db, run.id), startError: r.status === 200 ? undefined : r.body }, 201), cookie);
     }
-    return withCookie(json({ status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, fellBackToSimulation: fellBack, partial: partial || undefined, skipped: partial ? skipped : undefined, message, detail: await runDetail(db, run.id) }, 201), cookie);
+    return withCookie(json({ ok: true, status: "preview", runId: run.id, warnings: v.warnings, productDefaulted: defaulted, partial: partial || undefined, skipped: partial ? skipped : undefined, message, detail: await runDetail(db, run.id) }, 201), cookie);
   });
 }
