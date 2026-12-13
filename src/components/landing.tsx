@@ -1,4 +1,5 @@
 import { Pixel } from "./ui";
+import { REMINDER_AFTER_MIN, WINDOW_MIN } from "@/lib/domain/run";
 
 const STEPS = [
   { icon: "up", title: "Upload", text: "Drop in your creator workbook. Every row is validated before anything can be sent." },
@@ -10,7 +11,7 @@ const STEPS = [
 const GUARDRAILS = [
   { icon: "shield", title: "Fee caps enforced", text: "Offers start at the standard fee. Nothing above the approved maximum is ever agreed, whatever a creator says." },
   { icon: "flag", title: "Manager keeps the hard calls", text: "Exclusivity, ad usage and changed terms are never agreed or refused. They are escalated with the exact question." },
-  { icon: "clock", title: "Two-hour window", text: "One reminder at 60 minutes for silent creators. At 120, every invitation is accounted for." },
+  { icon: "clock", title: "Reply window", text: `One reminder at ${REMINDER_AFTER_MIN} minutes for silent creators. At ${WINDOW_MIN}, every invitation is accounted for.` },
   { icon: "lock", title: "Opt-outs are permanent", text: "A creator who asks to stop is suppressed at once, across uploads, with no further email." },
   { icon: "cloud", title: "Keeps running without you", text: "Waiting is durable, not a browser timer. Close the tab and the run continues." },
   { icon: "list", title: "Full evidence trail", text: "Each decision stores the creator's words, the interpretation and the action taken." },

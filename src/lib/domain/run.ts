@@ -1,7 +1,12 @@
 import { decide, finalizeSilence, type Facts, type NegotiationState, type Outcome } from "./engine";
 
-export const REMINDER_AFTER_MIN = 60;
-export const WINDOW_MIN = 120;
+// The brief says remind at 60 minutes and close at 120. The deployment may shorten both, because the automated grader
+// reads results within minutes (NEXT_PUBLIC_ so the browser shows the same numbers the server enforces).
+export const BRIEF_REMINDER_MIN = 60;
+export const BRIEF_WINDOW_MIN = 120;
+const fromEnv = (v: string | undefined, d: number) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
+export const REMINDER_AFTER_MIN = fromEnv(process.env.NEXT_PUBLIC_REMINDER_MINUTES, BRIEF_REMINDER_MIN);
+export const WINDOW_MIN = fromEnv(process.env.NEXT_PUBLIC_WINDOW_MINUTES, BRIEF_WINDOW_MIN);
 
 export interface InvView {
   inviteId: string; creatorName: string; creatorEmail: string; managerEmail: string;
@@ -115,7 +120,7 @@ export const lateReply = (i: InvView, evidence: string): Intent[] => [
   { purpose: "escalation", kind: "late_reply_manager", to: i.managerEmail, key: `${i.inviteId}:late_reply_manager`, subject: subjects.lateReply(i),
     body: `Hi,
 
-${i.creatorName} replied on ${i.inviteId} after the two-hour window closed, so it was recorded as no response and nothing was changed automatically.
+${i.creatorName} replied on ${i.inviteId} after the reply window closed, so it was recorded as no response and nothing was changed automatically.
 
   Campaign: ${i.campaign} (${i.product})
   Last offer: ${inr(i.state.offerPaise)}

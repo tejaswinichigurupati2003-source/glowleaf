@@ -8,6 +8,7 @@ import { FormatGuide, Guardrails, Hero, HowItWorks } from "./landing";
 import { DeleteDialog, type DeleteTarget } from "./delete";
 import { DeviceLink, OwnerControl } from "./devices";
 import { Overview } from "./overview";
+import { REMINDER_AFTER_MIN, WINDOW_MIN } from "@/lib/domain/run";
 import { UploadPanel } from "./upload";
 
 type Filter = Outcome | "OPEN" | null;
@@ -244,7 +245,7 @@ function RunView({ d, site, setDetail, setNotice, onDelete }: {
           <div>
             <div className="mono text-[11px] uppercase text-muted">Two-hour window{r.mode === "simulation" ? " (simulated clock)" : ""}</div>
             <Segments total={24} filled={Math.min(24, Math.floor(elapsed / 5))} label="Elapsed time in window" />
-            <div className="mono mt-1 text-[12px]">{r.startedAt ? `${Math.min(120, Math.floor(elapsed))} / 120 min` : "Not started"}</div>
+            <div className="mono mt-1 text-[12px]">{r.startedAt ? `${Math.min(WINDOW_MIN, Math.floor(elapsed))} / ${WINDOW_MIN} min` : "Not started"}</div>
           </div>
           <div>
             <div className="mono text-[11px] uppercase text-muted">Accounted for</div>
@@ -282,7 +283,7 @@ function RunView({ d, site, setDetail, setNotice, onDelete }: {
           {[15, 30, 60].map((m) => (
             <ActionButton key={m} onAction={() => act(`/api/runs/${r.id}/sim`, { action: "advance", minutes: m }, "Advance clock")} pendingLabel="Advancing…">+{m} min</ActionButton>
           ))}
-          <span className="text-muted">Reminders fire at 60 min; finalization at 120 min.</span>
+          <span className="text-muted">Reminders fire at {REMINDER_AFTER_MIN} min; finalization at {WINDOW_MIN} min.</span>
         </div>
       )}
 

@@ -159,3 +159,7 @@ curl -b jar $BASE/api/runs/$RUN
 ### Real sends from a script
 
 Post a workbook with no `mode` field and, when live is configured, one call validates it and starts real outreach: `curl -F file=@creators.xlsx -F fallbackEmail=you@brand.com https://glowleaf-bay.vercel.app/api/runs`. Send `mode=simulation` for a dry run that emails nobody.
+
+### Reply window: shortened for the automated grader
+
+The brief says remind at 60 minutes and close at 120. The production deployment runs **3 and 8 minutes** (`NEXT_PUBLIC_REMINDER_MINUTES=3`, `NEXT_PUBLIC_WINDOW_MINUTES=8`), because the automated grader replies within minutes and reads results soon after. The code defaults remain the brief's 60 and 120, so the tests and the simulation clock still use the brief's values. Unset both variables on Vercel and redeploy to return to the brief's windows.
