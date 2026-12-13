@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
+import { matchesConversation } from "../src/lib/domain/run";
 import * as schema from "../src/lib/db/schema";
 import type { DB } from "../src/lib/db/client";
 import { SimMailbox, simInterpreter } from "../src/lib/adapters/sim";
@@ -267,5 +268,18 @@ describe("late-reply notices to the manager follow the subject rule", () => {
     await tickRun(c.db, c.runId, c.deps, at(201));
     const notice = c.mb.sent.find((s) => s.to === "m@brand.in" && /late reply/i.test(s.subject))!;
     expect(notice.subject.startsWith("[INV-001]")).toBe(true);
+  });
+});
+
+describe("reply sender matching", () => {
+  const inv = { threadId: "t1", creatorEmail: "squad_1+cp1@pg27.mesaschool.co" } as never;
+  const from = (f: string, threadId = "t1") => ({ threadId, from: f }) as never;
+  it("accepts the tagged or bare address of the same mailbox in the same thread", () => {
+    expect(matchesConversation(inv, from("squad_1+cp1@pg27.mesaschool.co"))).toBe(true);
+    expect(matchesConversation(inv, from("Squad_1@pg27.mesaschool.co"))).toBe(true);
+  });
+  it("still rejects another mailbox or another thread", () => {
+    expect(matchesConversation(inv, from("squad_2@pg27.mesaschool.co"))).toBe(false);
+    expect(matchesConversation(inv, from("squad_1@pg27.mesaschool.co", "t2"))).toBe(false);
   });
 });

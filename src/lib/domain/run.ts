@@ -51,9 +51,12 @@ const creatorMail = (i: InvView, kind: string, _unusedSubject: string, text: str
   subject: subjects.thread(i), body: hello(i) + text + sign,
 });
 
+// A +tag (squad_1+cp1@x) is the same mailbox as squad_1@x, and Gmail often replies from the bare address.
+const mailbox = (e: string) => e.trim().toLowerCase().replace(/\+[^@]*@/, "@");
+
 /** Match a reply to a tracked conversation by stored thread reference AND expected sender, never subject alone. */
 export function matchesConversation(i: InvView, m: Inbound): boolean {
-  return !!i.threadId && m.threadId === i.threadId && m.from.trim().toLowerCase() === i.creatorEmail.toLowerCase();
+  return !!i.threadId && m.threadId === i.threadId && mailbox(m.from) === mailbox(i.creatorEmail);
 }
 
 /** Drop quoted history so an old acceptance quoted under a new refusal is not re-read. */
