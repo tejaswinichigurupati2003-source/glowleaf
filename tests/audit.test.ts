@@ -283,3 +283,11 @@ describe("reply sender matching", () => {
     expect(matchesConversation(inv, from("squad_1@pg27.mesaschool.co", "t2"))).toBe(false);
   });
 });
+
+describe("tolerant workbook values", () => {
+  it("reads written dates and currency-formatted fees", async () => {
+    const { parseDate } = await import("../src/lib/domain/workbook");
+    for (const s of ["2026-12-27", "27 Dec 2026", "27-Dec-2026", "Dec 27, 2026", "27/12/2026", "27.12.2026"]) expect(parseDate(s)).toBe("2026-12-27");
+    for (const s of ["31 Feb 2026", "13/13/2026", "soon", "2026-02-30"]) expect(parseDate(s)).toBeNull();
+  });
+});

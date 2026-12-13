@@ -116,7 +116,7 @@ Status key: **Verified** = an automated test exercises the behavior (test file n
 
 ## Test results
 
-Last full run on the deployed commit's source: `npm run typecheck` clean, `npm run lint` clean, `npm test` **110 passed, 0 failed (14 files)**, `npm run build` succeeded, `npm run test:e2e` **11 passed, 0 failed** (Edge; an earlier run on a slow machine failed 1 to 3 tests on a 5-second wait in the test harness itself, which is now 30 seconds). Live checks (real Gmail and Gemini) were done by hand: real sends from a plain upload and from the website, the three-inbox reply tests, and mixed-workbook handling. Not covered by an automated live test: late replies and stall recovery on production.
+Last full run on the deployed commit's source: `npm run typecheck` clean, `npm run lint` clean, `npm test` **111 passed, 0 failed (14 files)**, `npm run build` succeeded, `npm run test:e2e` **11 passed, 0 failed** (Edge; an earlier run on a slow machine failed 1 to 3 tests on a 5-second wait in the test harness itself, which is now 30 seconds). Live checks (real Gmail and Gemini) were done by hand: real sends from a plain upload and from the website, the three-inbox reply tests, and mixed-workbook handling. Not covered by an automated live test: late replies and stall recovery on production.
 
 ## Evaluator demo (simulation, no email sent)
 

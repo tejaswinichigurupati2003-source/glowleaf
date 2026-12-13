@@ -66,20 +66,29 @@ export async function parseWorkbook(buf: ArrayBuffer | Buffer): Promise<RawWorkb
 
 const str = (c: RawCell | undefined) => (c?.value == null ? "" : String(c.value instanceof Date ? c.value.toISOString() : c.value).trim());
 
-/** Explicit parsing only: Excel Date, or ISO yyyy-mm-dd. Returns ISO date or null. */
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const iso = (y: number, m: number, d: number) => {
+  const x = new Date(Date.UTC(y, m, d));
+  return x.getUTCFullYear() === y && x.getUTCMonth() === m && x.getUTCDate() === d ? x.toISOString().slice(0, 10) : null;
+};
+
+/** Excel Date, ISO yyyy-mm-dd, or an unambiguous written date (27 Dec 2026, Dec 27 2026, 27/12/2026 day-first). Returns ISO or null. */
 export function parseDate(v: unknown): string | null {
   if (v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0, 10);
-  if (typeof v === "string") {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
-    if (!m) return null;
-    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
-    return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? v.trim() : null;
-  }
-  return null;
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return iso(+m[1], +m[2] - 1, +m[3]);
+  m = /^(\d{1,2})[ \-/.]([A-Za-z]{3,9})\.?,?[ \-/.]*(\d{4})$/.exec(s);
+  if (m) { const k = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()); return k < 0 ? null : iso(+m[3], k, +m[1]); }
+  m = /^([A-Za-z]{3,9})\.? (\d{1,2}),? (\d{4})$/.exec(s);
+  if (m) { const k = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()); return k < 0 ? null : iso(+m[3], k, +m[2]); }
+  m = /^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})$/.exec(s);
+  return m ? iso(+m[3], +m[2] - 1, +m[1]) : null;
 }
 
 function parseFee(v: unknown): number | null {
-  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+(\.\d{1,2})?$/.test(v.trim()) ? Number(v) : NaN;
+  const n = typeof v === "number" ? v : typeof v === "string" && /^\d+(\.\d{1,2})?$/.test(v.replace(/^(₹|rs\.?|inr)\s*|[,\s]/gi, "")) ? Number(v.replace(/^(₹|rs\.?|inr)\s*|[,\s]/gi, "")) : NaN;
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
 }
 
