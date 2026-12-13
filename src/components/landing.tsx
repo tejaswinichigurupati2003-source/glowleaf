@@ -3,7 +3,7 @@ import { Pixel } from "./ui";
 const STEPS = [
   { icon: "up", title: "Upload", text: "Drop in your creator workbook. Every row is validated before anything can be sent." },
   { icon: "list", title: "Preview", text: "Review recipients, terms, offers and your maximum fee exposure. Nothing has gone out." },
-  { icon: "play", title: "Start", text: "Run a safe simulation, or start live outreach once Gmail and verification are ready." },
+  { icon: "play", title: "Start", text: "Run a safe simulation, or start live outreach once Gmail is connected." },
   { icon: "check", title: "Review", text: "Every creator ends confirmed, declined, escalated or no response, with the evidence." },
 ] as const;
 
